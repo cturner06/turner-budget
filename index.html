@@ -1049,7 +1049,7 @@ window.addEventListener('unhandledrejection',function(e){
 const SB_URL='https://uqkycimmzuooavqpkzho.supabase.co';
 const SB_KEY='sb_publishable_qhoLJb5qPeJuD41IHe5RPQ_vJ41Vblz';
 const VAPID='BOP8m5f6aJiEeWlwMvSXptNrSrbUIIXTg4xolJKexdZUHinS8Zv7Ye-SJRTSTBaMY2e9kvB7fzi3SCqrn09KE4k';
-const BUILD='v71 \u00b7 arrangement progress on the bill';
+const BUILD='v72 \u00b7 only what is new';
 // Clear out any service worker left over from earlier builds. Runs once,
 // guarded, and nothing registers one again — two of these fighting each
 // other on every load is what made the page blink.
@@ -4625,12 +4625,46 @@ function saveOrder(shown){
 /* ================= GUIDED TOUR ================= */
 const TOUR_KEY='tb-tour-v1';
 let tourOn=false, tourAt=0, tourSteps=[];
+let SEEN=null;                     // steps this account has already been shown
+
+// Kept on the account, not in one browser, so a step is never replayed on a
+// second device — and a step added later shows up on its own.
+async function loadSeen(){
+  try{
+    const {data,error}=await db.from('bud_seen').select('key');
+    if(error) throw error;
+    SEEN=new Set((data||[]).map(r=>r.key));
+  }catch(_){
+    SEEN=null;                     // offline or blocked: fall back to this browser
+  }
+  return SEEN;
+}
+function stepSeen(k){
+  if(!k) return false;
+  if(SEEN) return SEEN.has(k);
+  try{ return (localStorage.getItem('tb-seen-'+k)||'')!==''; }catch(_){ return false; }
+}
+async function markSeen(keys){
+  const list=[...new Set(keys.filter(Boolean))];
+  if(!list.length) return;
+  if(SEEN) list.forEach(k=>SEEN.add(k));
+  try{ list.forEach(k=>localStorage.setItem('tb-seen-'+k,'1')); }catch(_){}
+  try{
+    const uid=(user&&user.id)||null; if(!uid) return;
+    await db.from('bud_seen').upsert(list.map(k=>({user_id:uid,key:k})),
+      {onConflict:'user_id,key', ignoreDuplicates:true});
+  }catch(_){}
+}
+
 function maybeTour(){
   if(tourOn||maybeTour.asked) return;
-  let done=null; try{ done=localStorage.getItem(TOUR_KEY); }catch(_){}
-  if(done) return;
   maybeTour.asked=true;
-  setTimeout(()=>{ if($('app').hidden) { maybeTour.asked=false; return; } startTour(); },900);
+  (async()=>{
+    if(SEEN===null) await loadSeen();
+    const fresh=tourDefs().filter(st=>!stepSeen(st.k));
+    if(!fresh.length){ maybeTour.asked=true; return; }
+    setTimeout(()=>{ if($('app').hidden){ maybeTour.asked=false; return; } startTour('new'); },900);
+  })();
 }
 function installHelp(){
   const ua=navigator.userAgent, iOS=/iPhone|iPad|iPod/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1);
@@ -4652,26 +4686,26 @@ function installHelp(){
 function tourDefs(){
   const row='#tbl tbody tr[data-row]';
   return [
-    {title:'Welcome to Turner Budget',
+    {k:'welcome', title:'Welcome to Turner Budget',
      text:'A quick tour, about a minute. Tap <b>Next</b> to move to the next step, or <b>Skip tour</b> anytime. The ring shows you where to look.'},
-    {sel:'#navtiles .tiles', title:'Your tabs at a glance',
+    {sel:'#navtiles .tiles', k:'tiles', title:'Your tabs at a glance',
      text:'<b>LATE</b> (red) is past due and not marked paid. <b>DUE</b> is what lands in the next 14 days. The top right counts how many of those are paid. Tap a tile to open that tab.'},
-    {sel:'#navtiles [data-tab="next"]', title:'Everything',
+    {sel:'#navtiles [data-tab="next"]', k:'everything', title:'Everything',
      text:'Every tab together, in date order. The best place to start each day.'},
-    {sel:'#fbtn', title:'Filter & sort',
+    {sel:'#fbtn', k:'filter', title:'Filter & sort',
      text:'Choose how far ahead to look (7, 14, or 30 days), search for a bill, group, or sort. The button turns gold when a filter is on.'},
-    {sel:row, title:'One line per bill',
+    {sel:row, k:'row', title:'One line per bill',
      text:'The name, the day it is due, and the amount. A red line means it is late.'},
-    {sel:row+' td.tick', title:'Mark it paid',
+    {sel:row+' td.tick', k:'tick', title:'Mark it paid',
      text:'Paid it? Tap this box. The bill moves down to <b>Paid</b> and the tiles update.'},
-    {sel:row+' td.act .menu', title:'Everything else is in ⋯',
+    {sel:row+' td.act .menu', k:'rowmenu', title:'Everything else is in ⋯',
      text:'Tap <b>⋯</b> to enter a different amount, split a payment, set up an arrangement, save the login, or edit or move the bill.'},
-    {sel:'#tbl tr.mdiv', title:'Next month',
+    {sel:'#tbl tr.mdiv', k:'month', title:'Next month',
      text:'Next month\u2019s bills start under this line, so you can plan ahead.'},
-    {sel:'#burger', title:'The menu',
+    {sel:'#burger', k:'menu', title:'The menu',
      text:'Switch tabs and months, turn on reminders, change light or dark, and manage your account. Replay this tour from <b>How this works</b>.'},
-    {title:'Install it on your device', html:installHelp},
-    {title:'You are set',
+    {k:'install', title:'Install it on your device', html:installHelp},
+    {k:'done', title:'You are set',
      text:'That\u2019s the tour. Open the menu \u2192 <b>How this works</b> \u2192 <b>Take the tour</b> to see it again.'},
   ];
 }
@@ -4680,12 +4714,26 @@ function startTour(only){
   closeMenu(); if(!$('sheetwrap').hidden) closeSheet(); $('fwrap').hidden=true;
   tourSteps=tourDefs().filter(st=>!st.sel||visible(document.querySelector(st.sel)));
   if(only==='install') tourSteps=tourDefs().filter(st=>st.html===installHelp);
+  else if(only==='new'){
+    // only what this account has not been shown before
+    tourSteps=tourSteps.filter(st=>!stepSeen(st.k));
+    const first=tourSteps[0];
+    if(first && first.k!=='welcome'){
+      tourSteps=[{k:null, title:'Something new',
+        text:'A few things have been added since you were last here. '
+          +(tourSteps.length===1?'Here is the one:':'There are '+tourSteps.length+' of them:')}]
+        .concat(tourSteps);
+    }
+  }
+  if(!tourSteps.length) return;
   tourOn=true; tourAt=0; $('tour').hidden=false; document.body.classList.add('sheeton');
   showStep();
 }
 function endTour(){
   tourOn=false; $('tour').hidden=true;
   if($('sheetwrap').hidden&&$('fwrap').hidden) document.body.classList.remove('sheeton');
+  // everything that was on screen counts as shown, finished or skipped
+  markSeen(tourSteps.map(st=>st.k));
   try{ localStorage.setItem(TOUR_KEY,new Date().toISOString()); }catch(_){}
 }
 function placeTour(){
