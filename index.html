@@ -509,6 +509,42 @@ td.drawer{padding:0;background:rgba(0,0,0,.28)}
   background:rgba(255,255,255,.025);transition:border-color .15s,background .15s}
 #ps-drop.over{border-color:var(--gold);background:var(--gold-wash)}
 #ps-drop textarea:focus{outline:none}
+#revbar:empty{display:none}
+.revnote{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.revnote .row-flex{margin-left:auto;gap:8px}
+#revwrap{position:fixed;inset:0;z-index:73;display:flex;align-items:center;justify-content:center;
+  padding:20px;background:rgba(0,0,0,.62);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px)}
+#revbox{width:100%;max-width:780px;max-height:86vh;border-radius:14px;display:flex;flex-direction:column;
+  overflow:hidden;background:linear-gradient(170deg,rgba(26,26,29,.98),rgba(10,10,11,.99));
+  border:1px solid var(--edge);box-shadow:0 30px 70px rgba(0,0,0,.65)}
+html[data-theme="light"] #revbox{background:linear-gradient(170deg,#FFFFFF,#F7F5F0)}
+#revbody{padding:16px 18px;overflow:auto;flex:1}
+#revfoot{display:flex;align-items:center;gap:9px;flex-wrap:wrap;
+  padding:12px 18px;border-top:1px solid var(--rule2)}
+table.revtab{width:100%;border-collapse:collapse;font-size:14px}
+table.revtab th{text-align:left;font-weight:500;color:var(--mute);font-size:12.5px;
+  padding:8px 10px;border-bottom:1px solid var(--rule);white-space:nowrap}
+table.revtab td{padding:10px;border-bottom:1px solid var(--rule2);vertical-align:middle}
+table.revtab .r{text-align:right}
+table.revtab input.in{width:104px;text-align:right}
+@media(max-width:760px){
+  #revbody{padding:13px}
+  table.revtab thead{display:none}
+  table.revtab,table.revtab tbody{display:block}
+  table.revtab tr{display:flex;flex-wrap:wrap;align-items:center;gap:7px 10px;
+    padding:13px 0;border-bottom:1px solid var(--rule2)}
+  table.revtab td{display:block;border:0;padding:0;text-align:left}
+  table.revtab td:nth-child(1){flex:0 0 22px;order:1}
+  table.revtab td:nth-child(2){flex:1 1 130px;order:2;min-width:0}
+  table.revtab td:nth-child(5){flex:0 0 108px;order:3}
+  table.revtab td:nth-child(3){order:4;margin-left:32px;color:var(--mute);font-size:12.5px}
+  table.revtab td:nth-child(3):before{content:'was ';font-family:Archivo,sans-serif}
+  table.revtab td:nth-child(4){order:5;font-size:12.5px}
+  table.revtab td:nth-child(4):before{content:'\2192 now ';color:var(--mute);font-family:Archivo,sans-serif}
+  table.revtab td:nth-child(4) .var{display:inline;margin-left:5px}
+  table.revtab input.in{width:100%;height:42px;font-size:16px}
+  #revfoot button{flex:1 1 auto}
+}
 #helpwrap{position:fixed;inset:0;z-index:72;display:flex;align-items:center;justify-content:center;
   padding:20px;background:rgba(0,0,0,.62);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px)}
 #helpbox{width:100%;max-width:960px;height:min(84vh,760px);border-radius:14px;display:flex;overflow:hidden;
@@ -970,6 +1006,12 @@ window.addEventListener('unhandledrejection',function(e){
     <button id="touropen" class="mini">Take the tour</button>
     <button id="instopen" class="mini">Install on this device</button></div></div>
 
+  <button class="dhead" data-sec="base">Base budget<span class="dval" id="vbase"></span></button>
+  <div class="dpanel" data-p="base">
+   <p class="hint" style="margin:0 0 9px">The base is what each bill is budgeted at. Once a quarter
+     this checks it against what you have actually been paying and offers to bring it up to date.</p>
+   <button class="mini" id="baseopen">Review the base amounts</button></div>
+
   <button class="dhead" data-sec="look">Light or dark<span class="dval" id="vlook"></span></button>
   <div class="dpanel" data-p="look">
    <div class="row-flex" id="themepick">
@@ -987,7 +1029,7 @@ window.addEventListener('unhandledrejection',function(e){
  </div>
 </aside>
 <main class="wrap">
- <div id="msg"></div><div id="navtiles"></div><div class="tiles" id="tiles"></div>
+ <div id="revbar" class="noprint"></div><div id="msg"></div><div id="navtiles"></div><div class="tiles" id="tiles"></div>
  <div class="panel"><div class="ptop"><h2 id="ptitle">Bills</h2><span class="spacer"></span>
    <button id="addb" class="mini noprint">+ Add bill</button>
    <button id="fbtn" class="mini noprint" aria-haspopup="dialog">Filter &amp; sort<span id="fcount"></span></button></div>
@@ -1049,7 +1091,7 @@ window.addEventListener('unhandledrejection',function(e){
 const SB_URL='https://uqkycimmzuooavqpkzho.supabase.co';
 const SB_KEY='sb_publishable_qhoLJb5qPeJuD41IHe5RPQ_vJ41Vblz';
 const VAPID='BOP8m5f6aJiEeWlwMvSXptNrSrbUIIXTg4xolJKexdZUHinS8Zv7Ye-SJRTSTBaMY2e9kvB7fzi3SCqrn09KE4k';
-const BUILD='v72 \u00b7 only what is new';
+const BUILD='v73 \u00b7 quarterly base check';
 // Clear out any service worker left over from earlier builds. Runs once,
 // guarded, and nothing registers one again — two of these fighting each
 // other on every load is what made the page blink.
@@ -4476,6 +4518,7 @@ function render(){
   else if(acctOf(acct).kind==='care'){ renderCare(); careLoad().then(()=>{ if(acctOf(acct).kind==='care') renderCare(); }); }
   else renderAccount();
   $('navtiles').innerHTML = acct==='sum' ? '' : paydayTiles();
+  revBar();
   wireTiles();
   liftSheet();
   wireGrips();
@@ -4622,6 +4665,116 @@ function saveOrder(shown){
   });
 }
 
+/* ============ QUARTERLY BASE BUDGET REVIEW ============ */
+const QUARTER=d=>d.getFullYear()+'Q'+(Math.floor(d.getMonth()/3)+1);
+const QKEY=()=>'base-review-'+QUARTER(TODAY);
+let revSnooze=false, revPick=null;
+
+// What each bill is budgeted at, against what has actually gone out.
+// Bulk close-out rows are skipped: they were written equal to the base and
+// would hide every drift. Plan and arrangement bills are skipped too, since
+// their amount comes from the schedule, not the base.
+function baseDrift(back){
+  const months=back||6, out=[], want=[];
+  for(let i=0;i<months;i++){          // includes this month once it is paid
+    const d=new Date(TODAY.getFullYear(),TODAY.getMonth()-i,1);
+    want.push(d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'));
+  }
+  S.bills.filter(b=>!b.archived && !b.is_annual && +b.amount>0
+      && !((plansOf(b)||[]).length) && !S.arr[b.id]).forEach(b=>{
+    const amts=[];
+    want.forEach(p=>{
+      const r=S.pay[b.id+'|'+p];
+      if(!r || (r.note||'')==='closed out in bulk' || !(+r.amount>0)) return;
+      amts.push(+r.amount);
+    });
+    if(amts.length<2) return;
+    const avg=amts.reduce((a,c)=>a+c,0)/amts.length, base=+b.amount;
+    if(Math.abs(avg-base)<1) return;
+    out.push({b, base, n:amts.length,
+      avg:Math.round(avg*100)/100, drift:Math.round((avg-base)*100)/100});
+  });
+  return out.sort((x,y)=>Math.abs(y.drift)-Math.abs(x.drift));
+}
+// never on top of the tour, and never before the tour has had its turn
+const revDue=()=>!revSnooze && !tourOn && !maybeTour.pending
+  && !stepSeen(QKEY()) && baseDrift().length>0;
+
+function revBar(){
+  const el=$('revbar'); if(!el) return;
+  if(!revDue()){ el.innerHTML=''; return; }
+  const rows=baseDrift(), up=rows.filter(r=>r.drift>0).length;
+  const net=rows.reduce((t,r)=>t+r.drift,0);
+  el.innerHTML=`<div class="note revnote">
+    <div><b>Quarterly check \u2014 ${QUARTER(TODAY)}</b><br>
+      <span class="hint">${rows.length} bill${rows.length>1?'s are':' is'} budgeted at
+      something other than what you have been paying${up?', '+up+' of them higher':''}
+      \u2014 ${net>0?'+':'\u2212'}${money0(Math.abs(net))} a month in total.</span></div>
+    <div class="row-flex">
+      <button class="pay" id="revgo">Review</button>
+      <button class="mini" id="revlater">Not now</button></div></div>`;
+  on('revgo',()=>revOpen());
+  on('revlater',()=>{ revSnooze=true; revBar(); });
+}
+
+function revClose(){ const w=$('revwrap'); if(w) w.remove(); }
+function revOpen(){
+  const rows=baseDrift();
+  revPick=new Set(rows.map(r=>r.b.id));
+  let w=$('revwrap');
+  if(!w){ w=document.createElement('div'); w.id='revwrap'; document.body.appendChild(w);
+    w.onclick=e=>{ if(e.target===w) revClose(); }; }
+  w.innerHTML=`<div id="revbox">
+    <div id="helptop"><span class="dtitle">Base budget \u2014 ${QUARTER(TODAY)}</span>
+      <span class="spacer"></span><button id="revx" aria-label="Close">&times;</button></div>
+    <div id="revbody">${rows.length?`
+      <p class="hint" style="margin:0 0 12px">These are budgeted at something other than what has
+        actually gone out over the last six months. Untick anything you want left alone, change a
+        figure if you would rather set your own, then save. Past months are not touched.</p>
+      <table class="revtab"><thead><tr>
+        <th class="sel"></th><th>Bill</th><th class="r">Base now</th>
+        <th class="r">Actually paid</th><th class="r">New base</th></tr></thead><tbody>
+      ${rows.map(r=>`<tr>
+        <td class="sel"><input type="checkbox" class="selchk" data-rp="${r.b.id}" checked
+          aria-label="Update ${esc(r.b.name)}"></td>
+        <td><span class="bn">${esc(r.b.name)}</span>
+          <div class="cat"><span style="color:${COL(r.b.tab_code)}">${esc(acctOf(r.b.tab_code).name)}</span>
+            \u00b7 average of ${r.n} month${r.n>1?'s':''}</div></td>
+        <td class="r num">${money(r.base)}</td>
+        <td class="r num">${money(r.avg)}
+          <div class="var ${r.drift>0?'up':'dn'}">${r.drift>0?'+':'\u2212'}${money(Math.abs(r.drift))}</div></td>
+        <td class="r"><input class="in revamt" data-rp="${r.b.id}" type="text" inputmode="decimal"
+          value="${money(r.avg)}" aria-label="New base for ${esc(r.b.name)}"></td></tr>`).join('')}
+      </tbody></table>`
+      :`<p class="hint" style="margin:0">Nothing has drifted. Every bill is still budgeted at
+        roughly what you have been paying.</p>`}</div>
+    <div id="revfoot">
+      <span class="spacer"></span>
+      <button class="mini" id="revok">Leave them \u2014 ask again next quarter</button>
+      ${rows.length?'<button class="pay" id="revsave">Update ticked</button>':''}
+    </div></div>`;
+  on('revx',revClose);
+  on('revok',()=>{ markSeen([QKEY()]); revClose(); revBar();
+    toast('Left as they are. Next check in '+QUARTER(new Date(TODAY.getFullYear(),TODAY.getMonth()+3,1))+'.'); });
+  document.querySelectorAll('[data-rp].selchk').forEach(c=>c.onchange=()=>{
+    if(c.checked) revPick.add(c.dataset.rp); else revPick.delete(c.dataset.rp); });
+  on('revsave',()=>go(async()=>{
+    let n=0;
+    for(const r of rows){
+      if(!revPick.has(r.b.id)) continue;
+      const inp=document.querySelector('.revamt[data-rp="'+r.b.id+'"]');
+      const v=+String(inp?inp.value:'').replace(/[^0-9.]/g,'');
+      if(!(v>0) || Math.abs(v-r.base)<0.005) continue;
+      const {error}=await db.from('bud_bills').update({amount:v}).eq('id',r.b.id);
+      if(error) throw error;
+      n++;
+    }
+    await markSeen([QKEY()]);
+    revClose();
+    toast(n? n+' base amount'+(n>1?'s':'')+' updated.' : 'Nothing changed.');
+  }));
+}
+
 /* ================= GUIDED TOUR ================= */
 const TOUR_KEY='tb-tour-v1';
 let tourOn=false, tourAt=0, tourSteps=[];
@@ -4658,12 +4811,13 @@ async function markSeen(keys){
 
 function maybeTour(){
   if(tourOn||maybeTour.asked) return;
-  maybeTour.asked=true;
+  maybeTour.asked=true; maybeTour.pending=true;
   (async()=>{
     if(SEEN===null) await loadSeen();
     const fresh=tourDefs().filter(st=>!stepSeen(st.k));
-    if(!fresh.length){ maybeTour.asked=true; return; }
-    setTimeout(()=>{ if($('app').hidden){ maybeTour.asked=false; return; } startTour('new'); },900);
+    if(!fresh.length){ maybeTour.pending=false; revBar(); return; }
+    setTimeout(()=>{ if($('app').hidden){ maybeTour.asked=false; maybeTour.pending=false; return; }
+      startTour('new'); },900);
   })();
 }
 function installHelp(){
@@ -4730,11 +4884,12 @@ function startTour(only){
   showStep();
 }
 function endTour(){
-  tourOn=false; $('tour').hidden=true;
+  tourOn=false; maybeTour.pending=false; $('tour').hidden=true;
   if($('sheetwrap').hidden&&$('fwrap').hidden) document.body.classList.remove('sheeton');
   // everything that was on screen counts as shown, finished or skipped
   markSeen(tourSteps.map(st=>st.k));
   try{ localStorage.setItem(TOUR_KEY,new Date().toISOString()); }catch(_){}
+  revBar();
 }
 function placeTour(){
   if(!tourOn) return;
@@ -4777,6 +4932,7 @@ addEventListener('keydown',e=>{ if(!tourOn) return;
   if(e.key==='Escape') endTour();
   else if(e.key==='ArrowRight') $('tnext').click();
   else if(e.key==='ArrowLeft') $('tback').click(); });
+on('baseopen',()=>revOpen());
 on('touropen',()=>startTour());
 on('instopen',()=>startTour('install'));
 function closeSheet(){
@@ -4795,6 +4951,9 @@ function paintSections(){
   });
 }
 function sectionSummaries(){
+  { const el=$('vbase');
+    if(el) el.textContent = stepSeen(QKEY()) ? 'done '+QUARTER(TODAY)
+      : (baseDrift().length? baseDrift().length+' to check' : 'nothing to change'); }
   $('vmonth').textContent=MN[cur.getMonth()]+' '+cur.getFullYear();
   $('vprof').textContent=S.prof?S.prof.name:'';
   $('vnotify').textContent = S.device==='unsupported' ? 'not available'
