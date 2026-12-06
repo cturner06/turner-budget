@@ -108,6 +108,11 @@ select option{background:var(--coal);color:var(--ink)}
 #gate .prim:hover{background:linear-gradient(175deg,#EAD165,#D6BC43);color:#17140A}
 #gate .alt{width:100%;margin-top:10px;font-size:13.5px;border:0;background:none;color:var(--mute)}
 #gate .alt:hover{color:var(--gold);background:none}
+#gate .altrow{display:flex;gap:10px;justify-content:space-between;align-items:center;margin-top:10px}
+#gate .altrow .alt{width:auto;margin:0;padding:4px 0}
+.setrow{display:flex;align-items:center;gap:10px;padding:5px 0}
+.setrow .spacer{flex:1}
+#cpwbox input{width:100%;margin:0 0 7px}
 #gate .err{background:var(--redw);border:1px solid rgba(224,102,92,.34);color:#F0978F;
   border-radius:8px;padding:11px 14px;font-size:13.5px;margin-bottom:16px}
 #gate .ok{background:var(--greenw);border:1px solid rgba(79,168,131,.34);color:#7FD4AE;
@@ -930,10 +935,23 @@ window.addEventListener('unhandledrejection',function(e){
     <svg width="17" height="17" viewBox="0 0 48 48" aria-hidden="true"><path fill="#4285F4" d="M45 24c0-1.6-.1-2.7-.4-3.9H24v7.1h12c-.2 1.8-1.5 4.6-4.4 6.4l6.7 5.2C42.2 35.1 45 30 45 24z"/><path fill="#34A853" d="M24 46c5.9 0 10.8-1.9 14.4-5.2l-6.7-5.2c-1.8 1.3-4.2 2.1-7.7 2.1-5.9 0-10.9-3.9-12.7-9.2l-7 5.4C7.9 41 15.4 46 24 46z"/><path fill="#FBBC05" d="M11.3 28.5c-.5-1.4-.7-2.9-.7-4.5s.3-3.1.7-4.5l-7-5.4C2.8 17 2 20.4 2 24s.8 7 2.3 9.9l7-5.4z"/><path fill="#EA4335" d="M24 10.6c4.2 0 7 1.8 8.6 3.3l6.3-6.1C35 4.3 30 2 24 2 15.4 2 7.9 7 4.3 14.1l7 5.4c1.8-5.3 6.8-8.9 12.7-8.9z"/></svg>
     Continue with Google</button>
   <div class="or">or</div>
+  <div id="gform">
   <label for="em">Email</label><input id="em" type="email" autocomplete="email" placeholder="you@example.com">
   <label for="pw">Password</label><input id="pw" type="password" autocomplete="current-password" placeholder="At least 6 characters">
   <button class="prim" id="signin">Sign in</button>
-  <button class="alt" id="signup">No account yet? Create one</button>
+  <div class="altrow"><button class="alt" id="signup">Create an account</button>
+    <button class="alt" id="forgot">Forgot password?</button></div>
+  </div>
+  <div id="grecov" hidden>
+  <label for="rp1">New password</label><input id="rp1" type="password" autocomplete="new-password" placeholder="At least 8 characters">
+  <label for="rp2">Type it again</label><input id="rp2" type="password" autocomplete="new-password">
+  <button class="prim" id="rpsave">Set new password</button>
+  <div class="hint" style="margin-top:8px">Same login for every family app.</div>
+  </div>
+  <button class="prim" id="gblank" hidden>Start a blank budget</button>
+  <div id="gstuck" hidden class="altrow">
+    <button class="mini" id="gretry">Try again</button>
+    <button class="mini" id="gout">Sign out</button></div>
   <div style="margin-top:16px;padding-top:12px;border-top:1px solid var(--rule);
     display:flex;align-items:center;gap:10px">
     <span class="hint" id="build">build</span><span class="spacer"></span>
@@ -1024,8 +1042,16 @@ window.addEventListener('unhandledrejection',function(e){
 
   <button class="dhead" data-sec="account">Your account<span class="dval" id="vacct"></span></button>
   <div class="dpanel" data-p="account">
-   <div class="who" id="who" style="margin-bottom:11px"></div>
-   <button id="out" class="mini">Sign out</button></div>
+   <div class="who" id="who" style="margin-bottom:6px"></div>
+   <div class="setrow"><span>Password <span class="hint">same login for every family app</span></span>
+     <span class="spacer"></span><button class="mini" id="cpw">Change</button></div>
+   <div id="cpwbox" hidden>
+     <input id="cp1" type="password" autocomplete="new-password" placeholder="New password, at least 8 characters">
+     <input id="cp2" type="password" autocomplete="new-password" placeholder="Type it again">
+     <div class="setrow"><span class="spacer"></span><button class="mini" id="cpwno">Cancel</button>
+       <button class="mini" id="cpwok">Save password</button></div></div>
+   <div class="setrow"><button id="out" class="mini">Sign out</button><span class="spacer"></span>
+     <button id="outall" class="mini danger">Sign out everywhere</button></div></div>
  </div>
 </aside>
 <main class="wrap">
@@ -1091,7 +1117,7 @@ window.addEventListener('unhandledrejection',function(e){
 const SB_URL='https://uqkycimmzuooavqpkzho.supabase.co';
 const SB_KEY='sb_publishable_qhoLJb5qPeJuD41IHe5RPQ_vJ41Vblz';
 const VAPID='BOP8m5f6aJiEeWlwMvSXptNrSrbUIIXTg4xolJKexdZUHinS8Zv7Ye-SJRTSTBaMY2e9kvB7fzi3SCqrn09KE4k';
-const BUILD='v73 \u00b7 quarterly base check';
+const BUILD='v74 \u00b7 shared sign-in';
 // Clear out any service worker left over from earlier builds. Runs once,
 // guarded, and nothing registers one again — two of these fighting each
 // other on every load is what made the page blink.
@@ -1109,11 +1135,36 @@ if(!window.supabase||!window.supabase.createClient){
   window.__ERRS.push('The Supabase library did not load. Check the network — the app needs '
     +'cdn.jsdelivr.net to be reachable.'); __paint();
 }
-const db=window.supabase.createClient(SB_URL,SB_KEY,{auth:{
+/* Shared sign-in, the family-app standard (matches To-Do build 13 byte for byte
+   where it matters): one session cookie on .turnerjonesmgmt.com under 'tp-auth',
+   so signing in to any family app signs you in to all of them. Browsers drop a
+   cookie over ~4 KB, so the cookie carries a slimmed session and the full copy
+   stays in this app's own localStorage. */
+const COOKIE_DOMAIN='turnerjonesmgmt.com';
+const useCookie=location.protocol==='https:'&&location.hostname.endsWith(COOKIE_DOMAIN);
+function slimSession(v){
+  try{ const s=JSON.parse(v); if(!s||!s.access_token) return v; const u=s.user||{};
+    return JSON.stringify({access_token:s.access_token,refresh_token:s.refresh_token,token_type:s.token_type||'bearer',expires_in:s.expires_in,expires_at:s.expires_at,
+      user:{id:u.id,email:u.email,aud:u.aud||'authenticated',role:u.role||'authenticated',app_metadata:u.app_metadata||{},user_metadata:{},created_at:u.created_at||''}});
+  }catch(_){ return v; }
+}
+function readCookie(k){ const m=document.cookie.match(new RegExp('(?:^|; )'+k.replace(/[.$?*|{}()\[\]\\\/+^]/g,'\\$&')+'=([^;]*)')); return m?decodeURIComponent(m[1]):null; }
+const cookieStorage={
+  getItem:k=>{ const c=readCookie(k); if(c) return c; try{ return localStorage.getItem(k); }catch(_){ return null; } },
+  setItem:(k,v)=>{ document.cookie=k+'='+encodeURIComponent(slimSession(v))+'; Domain=.'+COOKIE_DOMAIN+'; Path=/; Max-Age=31536000; Secure; SameSite=Lax'; try{ localStorage.setItem(k,v); }catch(_){} },
+  removeItem:k=>{ document.cookie=k+'=; Domain=.'+COOKIE_DOMAIN+'; Path=/; Max-Age=0; Secure; SameSite=Lax'; try{ localStorage.removeItem(k); }catch(_){} }
+};
+// One-time move from Budget's old key, so the switch signs nobody out.
+if(useCookie){ try{
+  if(!readCookie('tp-auth') && !localStorage.getItem('tp-auth')){
+    const old=localStorage.getItem('tb-auth'); if(old) cookieStorage.setItem('tp-auth',old); }
+  localStorage.removeItem('tb-auth');
+}catch(_){} }
+const db=window.supabase.createClient(SB_URL,SB_KEY,{auth:Object.assign({
   flowType:'implicit',   // static site, no server: tokens come back in the hash
   persistSession:true, autoRefreshToken:true,
   detectSessionInUrl:false,          // handled below so failures are visible
-  storageKey:'tb-auth'}});
+  storageKey:'tb-auth'}, useCookie?{storage:cookieStorage,storageKey:'tp-auth'}:{})});
 
 const MN=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const TODAY=new Date();TODAY.setHours(0,0,0,0);
@@ -1423,9 +1474,55 @@ $('signup').onclick=async()=>{
   if(error) return gmsg(error.message);
   if(!data.session) gmsg('Check '+email+' for a confirmation link, then sign in.','ok');
 };
-$('out').onclick=async()=>{await db.auth.signOut();location.reload();};
+// supabase-js signs out every device by default; this button is this device only
+$('out').onclick=async()=>{await db.auth.signOut({scope:'local'});location.reload();};
+$('outall').onclick=async()=>{
+  if(!confirm('Sign out of every family app, on every device?')) return;
+  await db.auth.signOut({scope:'global'}); location.reload(); };
+$('forgot').onclick=async()=>{
+  gmsg(''); const email=$('em').value.trim();
+  if(!email) return gmsg('Type your email above first.');
+  const {error}=await db.auth.resetPasswordForEmail(email,{redirectTo:HOME});
+  if(error) return gmsg(error.message);
+  gmsg('Check '+email+' for a link to set a new password.','ok');
+};
+const pwPair=(a,b)=>{ const p=$(a).value, q=$(b).value;
+  if(p.length<8) return 'At least 8 characters.';
+  if(p!==q) return 'Those two do not match.';
+  return null; };
+$('rpsave').onclick=async()=>{
+  const bad=pwPair('rp1','rp2'); if(bad) return gmsg(bad);
+  const {error}=await db.auth.updateUser({password:$('rp1').value});
+  if(error) return gmsg(error.message);
+  RECOVERY=false; $('grecov').hidden=true; $('gform').hidden=false;
+  gmsg('Password changed. It works for every family app.','ok');
+  const {data}=await db.auth.getSession();
+  if(data&&data.session){ user=data.session.user; start(); }
+};
+$('cpw').onclick=()=>{ $('cpwbox').hidden=!$('cpwbox').hidden; };
+$('cpwno').onclick=()=>{ $('cpwbox').hidden=true; $('cp1').value=$('cp2').value=''; };
+$('cpwok').onclick=async()=>{
+  const bad=pwPair('cp1','cp2'); if(bad) return toast(bad,true);
+  const {error}=await db.auth.updateUser({password:$('cp1').value});
+  if(error) return toast(error.message,true);
+  $('cpwbox').hidden=true; $('cp1').value=$('cp2').value='';
+  toast('Password changed — same login for every family app.');
+};
+$('gretry').onclick=()=>location.reload();
+$('gblank').onclick=async()=>{
+  const btn=$('gblank'); btn.disabled=true; btn.textContent='Setting up…';
+  const {error}=await db.rpc('bud_start_blank_budget');
+  if(error){ btn.disabled=false; btn.textContent='Start a blank budget'; return gmsg(error.message); }
+  btn.hidden=true; S.pid=null; start();
+};
+$('gout').onclick=async()=>{await db.auth.signOut({scope:'local'});location.reload();};
 
+let RECOVERY=false;
+function showRecovery(){ RECOVERY=true; showGate(); $('gform').hidden=true;
+  $('grecov').hidden=false; gmsg('Choose a new password.','ok'); }
 db.auth.onAuthStateChange((e,session)=>{
+  if(e==='PASSWORD_RECOVERY'){ showRecovery(); return; }
+  if(RECOVERY) return;               // a reset link signs you in; finish the reset first
   if(session&&!user){user=session.user;start();}
   else if(!session&&user&&e==='SIGNED_OUT'){location.reload();}
 });
@@ -1439,11 +1536,13 @@ function tidyUrl(){ try{history.replaceState({},'',HOME);}catch(e){} }
   if(err){ tidyUrl(); showGate(); gmsg(decodeURIComponent(err).replace(/\+/g,' ')); return; }
 
   if(hash.get('access_token')){
+    if(hash.get('type')==='recovery') RECOVERY=true;
     $('boot').textContent='Finishing sign-in…';
     const {error}=await db.auth.setSession({access_token:hash.get('access_token'),
       refresh_token:hash.get('refresh_token')||''});
     tidyUrl();
-    if(error){ showGate(); gmsg(error.message); return; }
+    if(error){ RECOVERY=false; showGate(); gmsg(error.message); return; }
+    if(RECOVERY){ showRecovery(); return; }
   }
 
   const code=u.searchParams.get('code');
@@ -1485,7 +1584,12 @@ function tidyUrl(){ try{history.replaceState({},'',HOME);}catch(e){} }
 async function start(){
   $('gate').hidden=true;$('boot').hidden=false;$('boot').textContent='Loading your budget…';
   try{
+    // Anyone can make an account; they get in once invited or once a tab is shared with them
+    const [g,inv]=await Promise.all([db.rpc('bud_gate'),db.rpc('core_has_access',{p_app:'bud'})]);
+    if(g.error) throw g.error;
+    if(g.data!==true){ waiting(); return; }
     await loadProfiles();
+    if(!S.profiles.length && inv.data!==true){ waiting(); return; }
     if(!S.profiles.length){
       // first run on a fresh account: an empty household of their own
       const {data,error}=await db.rpc('bud_create_household',{p_name:'My household'});
@@ -1500,7 +1604,26 @@ async function start(){
     $('boot').hidden=true;$('app').hidden=false;
     $('who').textContent=user.email;
     render();
-  }catch(e){$('boot').textContent='Could not load: '+(e.message||e);oops(e);}
+  }catch(e){
+    console.error(e);
+    const m=(e&&e.message)||String(e);
+    stuck(/no access/i.test(m) ? 'No access to Budget yet — ask Chris.' : 'Could not load Budget: '+m);
+  }
+}
+// Signed in but nothing shared yet: say so plainly, with a way to check again or leave
+function waiting(){
+  stuck('Your account is ready. Start a blank budget of your own, or wait for someone to share '
+    +'a household or tab with you and tap Check again.','ok');
+  $('gblank').hidden=false;
+  $('gretry').textContent='Check again';
+}
+// Every failure after sign-in lands here: a message and a way out, never a blank page.
+function stuck(msg,cls){
+  $('app').hidden=true; showGate();
+  $('gform').hidden=true; $('grecov').hidden=true; $('gstuck').hidden=false;
+  $('google').hidden=true; document.querySelector('#gate .or').hidden=true;
+  document.querySelector('#gate .s').textContent='Signed in as '+((user&&user.email)||'this account')+'.';
+  gmsg(msg,cls);
 }
 async function loadProfiles(){
   const {data,error}=await db.from('bud_profiles').select('*').order('created_at');
