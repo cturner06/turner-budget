@@ -229,6 +229,19 @@ button.tilelink:active{transform:translateY(1px)}
 button.tilelink.on{border-color:var(--gold);box-shadow:inset 0 0 0 1px rgba(207,181,59,.25)}
 button.tilelink .l{min-height:auto;margin-bottom:6px}
 #navtiles .tiles{margin-bottom:14px}
+/* bank feed */
+.bankline{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;margin:-6px 0 12px;padding:7px 12px;
+  border:1px solid var(--rule);border-radius:8px;font:inherit;font-size:13px;color:var(--ink2);cursor:pointer;background:none;width:100%;text-align:left}
+.bankline b{font-weight:600;color:var(--ink)} .bankline b.neg{color:var(--red)} .bankline b.pos{color:var(--green)}
+.bankline .warn{color:var(--red)}
+.bkwarn{display:flex;gap:10px;align-items:center;padding:7px 12px;margin:0 0 8px;border-radius:8px;background:var(--redw);font-size:13px}
+.bkin{color:var(--green)}
+.bmatch{display:flex;flex-wrap:wrap;gap:4px;align-items:center;width:fit-content;max-width:100%;white-space:normal;
+  margin:4px 0 0;font-size:11.5px;line-height:1.3;padding:2px 3px 2px 8px;border-radius:5px;background:var(--greenw);color:var(--green)}
+.bkph{display:none}
+.bmatch button{font-size:11.5px;padding:2px 7px;line-height:1.2}
+.bkrow{display:flex;gap:8px;align-items:center;padding:4px 0;font-size:13px;border-bottom:1px solid var(--rule2)}
+.bkrow:last-child{border-bottom:0}
 .tile .two{display:flex;gap:14px;align-items:baseline;flex-wrap:wrap;margin-top:5px}
 .tile .two .big{font:500 22px/1.1 'IBM Plex Mono',monospace;letter-spacing:-.02em}
 .tile .two .lateamt{font:500 14px/1.1 'IBM Plex Mono',monospace;color:var(--red)}
@@ -800,6 +813,11 @@ html[data-theme="light"] tbody tr:hover td{background:rgba(27,36,48,.03)}
  #tbl td.name{grid-column:2;grid-row:1;padding:0}
  #tbl td.name .bn{font-size:15.5px;line-height:1.3}
  #tbl td.name .cat{display:block;font-size:11.5px;margin-top:2px}
+ #tbl tbody tr.bkt{grid-template-columns:minmax(0,1fr) auto}
+ #tbl tbody tr.bkt>td{display:none}
+ #tbl tbody tr.bkt>td.name{display:block;grid-column:1;grid-row:1}
+ #tbl tbody tr.bkt>td.r.num{display:block;grid-column:2;grid-row:1;align-self:center;font-size:14px;color:var(--ink)}
+ .bkph{display:inline}
  #tbl td.act{grid-column:3;grid-row:1;justify-self:end;width:auto}
  #tbl td[data-l="Status"]{grid-column:1 / 3;grid-row:2;justify-self:start}
  #tbl td.r.num{grid-column:3;grid-row:2;justify-self:end;
@@ -1016,6 +1034,9 @@ window.addEventListener('unhandledrejection',function(e){
   <button class="dhead" data-sec="vault">Logins<span class="dval" id="vvault"></span></button>
   <div class="dpanel" data-p="vault"><div id="vaultbox"></div></div>
 
+  <button class="dhead" data-sec="bank">Bank feed<span class="dval" id="vbank"></span></button>
+  <div class="dpanel" data-p="bank"><div id="bankbox"></div></div>
+
   <button class="dhead" data-sec="help">How this works<span class="dval">guide</span></button>
   <div class="dpanel" data-p="help">
    <p class="hint" style="margin:0 0 10px">Short answers to the things people ask first.</p>
@@ -1117,7 +1138,7 @@ window.addEventListener('unhandledrejection',function(e){
 const SB_URL='https://uqkycimmzuooavqpkzho.supabase.co';
 const SB_KEY='sb_publishable_qhoLJb5qPeJuD41IHe5RPQ_vJ41Vblz';
 const VAPID='BOP8m5f6aJiEeWlwMvSXptNrSrbUIIXTg4xolJKexdZUHinS8Zv7Ye-SJRTSTBaMY2e9kvB7fzi3SCqrn09KE4k';
-const BUILD='v74 \u00b7 shared sign-in';
+const BUILD='v75 \u00b7 bank feed';
 // Clear out any service worker left over from earlier builds. Runs once,
 // guarded, and nothing registers one again — two of these fighting each
 // other on every load is what made the page blink.
@@ -1600,6 +1621,7 @@ async function start(){
     S.pid=S.pid||loadView().__last||localStorage.getItem('tb-pid')||S.profiles[0].id;
     if(!S.profiles.some(p=>p.id===S.pid)) S.pid=S.profiles[0].id;
     await loadProfile();
+    await bankLoad(); bankLive();
     applyView();
     $('boot').hidden=true;$('app').hidden=false;
     $('who').textContent=user.email;
@@ -1672,7 +1694,9 @@ const COL=c=>acctOf(c).color||'#5B6B7F';
 const hidden=k=>(S.prof.hidden_tabs||[]).includes(k);
 const TABS=()=>[{k:'next',n:'What is coming',c:'#C9A227'}]
   .concat(S.tabs.map(a=>({k:a.code,n:a.name,c:a.color})))
-  .concat([{k:'ann',n:'Annual'},{k:'vend',n:'Vendors'},{k:'sum',n:'Summary'}]);
+  .concat([{k:'ann',n:'Annual'},{k:'vend',n:'Vendors'}])
+  .concat(bankOn()?[{k:'bank',n:'Bank',c:'#3F7A8C'}]:[])
+  .concat([{k:'sum',n:'Summary'}]);
 function dueDate(b,m){
   const ad=arrDue(b,per(m));
   if(ad.length){ const r=ad.find(z=>!z.paid_on)||ad[0]; return new Date(r.due_date+'T00:00:00'); }
@@ -1891,7 +1915,7 @@ function billRow(x,m,opt){
         ?`<span class="grip" data-grip="${x.b.id}" role="button" aria-label="Drag to reorder ${esc(x.b.name)}">\u283F</span>`:''}<input type="checkbox" class="donechk" data-done="${x.b.id}|${p}"
         ${done?'checked':''} aria-label="Mark ${esc(x.b.name)} paid"></td>
       <td class="name"><span class="bn">${esc(x.b.name)}</span>${payLink(x.b)}${tags}
-        <div class="cat">${sub}</div></td>
+        <div class="cat">${sub}</div>${done?'':bankHint(x.b,p)}</td>
       <td class="c hidesm">${opt.when2||dueShort(x.b,m,x.when)}</td>
       <td data-l="Status"><span class="tag ${s}">${opt.statusText||LBL[s]}</span></td>
       <td class="r num" data-l="Budget">${money(bg)}${act?`<div class="var">was ${money0(x.b.amount)}</div>`:''}</td>
@@ -3197,7 +3221,7 @@ function paydayTiles(){
   return `<div class="tiles">`
     + three.map(a=>face(a.code,a.name,a.color,[a.code],acct===a.code)).join('')
     + face('next','Everything','var(--gold)',vis.map(a=>a.code),acct==='next')
-    + `</div>`;
+    + `</div>` + bankLine();
 }
 function wireTiles(){
   document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{
@@ -3398,6 +3422,247 @@ function tick(key,on){
     await clearSplits(b,p);
     await setPay(b,p, on ? (x.kind==='annual'? +b.amount : budgetOf(b,cur)) : null);
   });
+}
+
+/* ======================= BANK FEED (Plaid) ======================= */
+// Owner-only: the server (edge function bud-plaid) talks to Plaid and writes bud_bank_*;
+// this page reads them and only ever sets the bill-match fields. Bank tokens never reach the browser.
+S.bank={items:[],accounts:[],txns:[]};
+const SPEND=['checking','savings','money market','cash management','prepaid','paypal'];
+const bankOn=()=>!!(S.bank&&S.bank.items.length);
+const bkDay=n=>{const d=new Date(TODAY);d.setDate(d.getDate()-n);
+  return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');};
+const bkAgo=ts=>{const m=Math.round((Date.now()-new Date(ts))/6e4);
+  return m<1?'just now':m<60?m+' min ago':m<1440?Math.round(m/60)+' h ago':Math.round(m/1440)+' d ago';};
+const bkDate=s=>new Date(s+'T00:00:00');
+
+async function bankLoad(){
+  try{
+    const [i,a,t]=await Promise.all([
+      db.from('bud_bank_items').select('*').order('created_at'),
+      db.from('bud_bank_accounts').select('*').order('name'),
+      db.from('bud_bank_txns').select('*').gte('txn_date',bkDay(120))
+        .order('txn_date',{ascending:false}).limit(1500)]);
+    const err=i.error||a.error||t.error; if(err) throw err;
+    S.bank={items:i.data||[],accounts:a.data||[],txns:t.data||[]};
+  }catch(e){ console.warn('bank feed',e); }
+}
+// Plaid's webhook updates the tables; the page follows along without a reload.
+let bankCh=null, bankT=null;
+function bankLive(){
+  if(bankCh||!db.channel) return;
+  const kick=()=>{ clearTimeout(bankT); bankT=setTimeout(async()=>{
+    const el=document.activeElement;
+    if(busy||(el&&/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) return kick();   // don't redraw mid-typing
+    await bankLoad(); render(); },800); };
+  bankCh=db.channel('bud-bank');
+  ['bud_bank_items','bud_bank_accounts','bud_bank_txns'].forEach(t=>
+    bankCh.on('postgres_changes',{event:'*',schema:'public',table:t},kick));
+  bankCh.subscribe();
+}
+async function bankCall(body){
+  const {data,error}=await db.functions.invoke('bud-plaid',{body});
+  if(error){ let m=error.message; try{ const j=await error.context.json(); m=j.error||m; }catch(_){} throw new Error(m); }
+  if(data&&data.error) throw new Error(data.error);
+  return data;
+}
+function plaidJs(){
+  return window.Plaid ? Promise.resolve() : new Promise((ok,no)=>{
+    const sc=document.createElement('script');
+    sc.src='https://cdn.plaid.com/link/v2/stable/link-initialize.js';
+    sc.onload=ok; sc.onerror=()=>no(new Error('Could not load the bank sign-in. Check the connection and try again.'));
+    document.head.appendChild(sc); });
+}
+// New bank, or (with itemId) sign back in to one that needs it. Plaid's own screen does the sign-in.
+async function linkBank(itemId){
+  if(busy) return; busy=true;
+  try{
+    toast('Opening the bank sign-in…');
+    const [r]=await Promise.all([bankCall({action:'link',item_id:itemId||undefined}), plaidJs()]);
+    busy=false;
+    window.Plaid.create({token:r.link_token,
+      onSuccess:(pub,meta)=>go(async()=>{
+        toast(itemId?'Reconnected. Pulling the latest…':'Linked. Pulling accounts and 90 days of activity…');
+        if(itemId) await bankCall({action:'sync',item_id:itemId});
+        else await bankCall({action:'exchange',public_token:pub,
+          institution:(meta&&meta.institution&&meta.institution.name)||''});
+        await bankLoad(); if(!itemId) acct='bank'; toast('Bank is up to date.'); }),
+      onExit:err=>{ if(err) toast(err.display_message||err.error_message||'Bank sign-in closed.',true); }
+    }).open();
+  }catch(e){ oops(e); } finally{ busy=false; }
+}
+function bankSync(quiet){
+  if(quiet) return bankCall({action:'sync'}).then(bankLoad).then(()=>render()).catch(e=>console.warn(e));
+  go(async()=>{ const r=await bankCall({action:'sync'}); await bankLoad();
+    const bad=(r.items||[]).filter(x=>x.error||x.login_required).length;
+    toast(bad?bad+' bank needs you to sign in again.':'Bank is up to date.',!!bad); });
+}
+function bankRemove(id){
+  const it=S.bank.items.find(i=>i.id===id); if(!it) return;
+  if(!confirm('Remove '+(it.institution||'this bank')+' from Budget?\n\nIts accounts and activity leave Budget. '
+    +'Bills you already marked paid stay paid.')) return;
+  go(async()=>{ await bankCall({action:'remove',item_id:id}); await bankLoad(); toast('Bank removed.'); });
+}
+
+// spendable cash: checking and savings-type accounts, available balance where the bank gives one
+const bankCash=()=>S.bank.accounts.filter(a=>!a.hidden&&a.type==='depository'
+    &&SPEND.includes(String(a.subtype||'').toLowerCase()))
+  .reduce((t,a)=>t+ +(a.available_balance!=null?a.available_balance:(a.current_balance||0)),0);
+function dueToPayday(){
+  const was=[horizon,doneToo]; horizon='pay'; doneToo=false; let r=[];
+  try{ r=comingUp(); } finally{ horizon=was[0]; doneToo=was[1]; }
+  return r.filter(x=>!x.paid).reduce((t,x)=>t+Math.max(0,x.amount),0);
+}
+const paydayShort=()=>{const p=nextPayday();
+  return p?p.when.toLocaleDateString('en-US',{month:'short',day:'numeric'}):'payday';};
+// one line under the top cards: bank balance against what is due before payday
+function bankLine(){
+  if(!bankOn()) return '';
+  const cash=bankCash(), due=dueToPayday(), left=cash-due;
+  const bad=S.bank.items.filter(i=>i.status!=='ok').length;
+  return `<button class="bankline noprint" data-tab="bank" title="Open the Bank tab">
+    <span>Bank <b class="num">${money(cash)}</b></span>
+    <span>Due before ${esc(paydayShort())} <b class="num">${money(due)}</b></span>
+    <span>Left <b class="num ${left<0?'neg':'pos'}">${money(left)}</b></span>
+    ${bad?`<span class="warn">${bad} to reconnect</span>`:''}</button>`;
+}
+
+// A bank charge that looks like this bill: right amount, near the due date, and the name lines up.
+const BK_STOP=new Set(['the','and','bill','bills','payment','pymt','pay','monthly','card','loan','inc','llc','for',
+  'online','bank','web','ach','debit','purchase','autopay','auto']);
+const bkWords=s=>String(s||'').toLowerCase().replace(/[^a-z0-9 ]/g,' ').split(/\s+/)
+  .filter(w=>w.length>=3&&!BK_STOP.has(w));
+function bankMatch(b,p){
+  const T=S.bank.txns; if(!T.length) return null;
+  if(b.is_annual||b.is_example||getSplits(b,p)||(plansOf(b)||[]).length||arrInSpan(b,p)) return null;
+  const m=monthOf(p), want=budgetOf(b,m); if(!(want>0)) return null;
+  const due=dueDate(b,m);
+  const keys=new Set(bkWords(b.name).concat(bkWords((vendorOf(b)||{}).name)));
+  let best=null, bd=99;
+  for(const t of T){
+    if(!(+t.amount>0)||t.match_status==='confirmed') continue;
+    if(t.match_status==='dismissed'&&t.match_bill_id===b.id) continue;
+    const d=Math.abs((bkDate(t.txn_date)-due)/864e5); if(d>10) continue;
+    const diff=Math.abs(+t.amount-want);
+    const named=bkWords((t.merchant||'')+' '+t.name).some(w=>keys.has(w));
+    if((named ? diff<=Math.max(1,want*0.05) : (diff<0.01&&d<=5)) && d<bd){ best=t; bd=d; }
+  }
+  return best;
+}
+function bankHint(b,p){
+  if(!bankOn()) return '';
+  const t=bankMatch(b,p); if(!t) return '';
+  const a=S.bank.accounts.find(z=>z.id===t.account_id)||{};
+  return `<div class="bmatch noprint" title="${esc((t.merchant||t.name)+' · '+t.txn_date+(a.mask?' · ··'+a.mask:''))}">`
+    +`Looks paid ${money(t.amount)} ${mmdd(bkDate(t.txn_date))}${t.pending?' (pending)':''} — confirm?`
+    +`<button class="mini" data-bm="yes" data-bmb="${b.id}" data-bmp="${p}" data-bmt="${t.id}">Yes</button>`
+    +`<button class="mini" data-bm="no" data-bmb="${b.id}" data-bmp="${p}" data-bmt="${t.id}">No</button></div>`;
+}
+// Yes = record the bill paid with the bank's amount and date. No = never suggest that charge for that bill again.
+document.addEventListener('click',e=>{
+  const k=e.target.closest('[data-bm],[data-bk]'); if(!k) return;
+  e.preventDefault(); e.stopPropagation();
+  if(k.dataset.bk){
+    const a=k.dataset.bk, id=k.dataset.id;
+    if(a==='link') return linkBank();
+    if(a==='re') return linkBank(id);
+    if(a==='sync') return bankSync();
+    if(a==='rm') return bankRemove(id);
+    return;
+  }
+  const b=S.bills.find(z=>z.id===k.dataset.bmb), t=S.bank.txns.find(z=>z.id===k.dataset.bmt), p=k.dataset.bmp;
+  if(!b||!t) return;
+  const yes=k.dataset.bm==='yes';
+  go(async()=>{
+    if(yes){
+      await clearSplits(b,p);
+      const r=getPay(b,p);
+      const {error}= r ? await db.from('bud_payments').update({amount:+t.amount,paid_on:t.txn_date}).eq('id',r.id)
+        : await db.from('bud_payments').insert({profile_id:S.pid,bill_id:b.id,period:p,amount:+t.amount,paid_on:t.txn_date});
+      if(error) throw error;
+    }
+    const {error}=await db.from('bud_bank_txns').update({match_bill_id:b.id,match_status:yes?'confirmed':'dismissed'}).eq('id',t.id);
+    if(error) throw error;
+    await bankLoad();
+    toast(yes? b.name+' marked paid from the bank.' : 'Got it — that charge won’t be suggested for '+b.name+' again.');
+  });
+},true);
+
+let bankAuto=false;
+function renderBank(){
+  $('sumview').hidden=true; $('tiles').hidden=false;
+  document.querySelector('.panel').hidden=false; $('foothint').hidden=true;
+  $('gb').hidden=true; $('sb').hidden=true; $('sf').hidden=true; $('addb').hidden=true;
+  const B=S.bank, cash=bankCash(), due=dueToPayday(), left=cash-due;
+  const owedCards=B.accounts.filter(a=>!a.hidden&&a.type==='credit').reduce((t,a)=>t+ +(a.current_balance||0),0);
+  const last=B.items.map(i=>i.last_sync).filter(Boolean).sort().pop();
+  // open the tab = catch up, at most every 30 minutes (webhooks cover the rest)
+  if(!bankAuto && (!last || Date.now()-new Date(last)>30*6e4)){ bankAuto=true; bankSync(true); }
+
+  $('tiles').innerHTML=`
+   <div class="tile"><div class="l">Cash in the bank</div><div class="v num">${money0(cash)}</div>
+     <div class="c">checking and savings</div></div>
+   <div class="tile"><div class="l">Due before ${esc(paydayShort())}</div><div class="v num">${money0(due)}</div>
+     <div class="c">unpaid bills until payday</div></div>
+   <div class="tile"><div class="l">Left after bills</div>
+     <div class="v num" style="color:${left<0?'var(--red)':'var(--green)'}">${money0(left)}</div>
+     <div class="c">cash minus what is due</div></div>
+   <div class="tile"><div class="l">Owed on cards</div><div class="v num">${money0(owedCards)}</div>
+     <div class="c">${last?'updated '+bkAgo(last):'not synced yet'}</div></div>`;
+
+  $('ptitle').innerHTML='Bank <span class="hint" style="font-weight:400">only you see this</span>'
+    +' <button class="mini noprint" data-bk="link" style="margin-left:8px">+ Link a bank</button>'
+    +' <button class="mini noprint" data-bk="sync">Refresh</button>';
+
+  $('msg').innerHTML=B.items.filter(i=>i.status!=='ok').map(i=>`<div class="bkwarn">
+     <span><b>${esc(i.institution||'A bank')}</b> ${esc(i.status_note||'needs you to sign in again')}</span>
+     <span class="spacer"></span><button class="mini" data-bk="re" data-id="${i.id}">Reconnect</button></div>`).join('');
+
+  const accName=id=>{const a=B.accounts.find(z=>z.id===id); return a?a.name+(a.mask?' ··'+a.mask:''):'';};
+  const inst=id=>{const i=B.items.find(z=>z.id===id); return i?i.institution:'';};
+  const bal=a=>{const v=a.type==='depository'&&a.available_balance!=null?a.available_balance:a.current_balance;
+    return v==null?'—':(a.type==='credit'||a.type==='loan')?`<span style="color:var(--red)">${money(v)}</span>`:money(v);};
+  const accRows=B.accounts.filter(a=>!a.hidden).map(a=>`<tr class="bkt">
+     <td class="name"><span class="bn">${esc(a.name)}</span>
+       <div class="cat">${esc([a.subtype||a.type, inst(a.item_id)].filter(Boolean).join(' · '))}<span class="bkph">${a.mask?' · ··'+esc(a.mask):''}${a.type==='credit'?' · owed':''}</span></div></td>
+     <td class="hidesm">${a.mask?'··'+esc(a.mask):''}</td>
+     <td class="hint">${a.type==='credit'?'owed':a.type==='loan'?'balance':'available'}</td>
+     <td class="r num">${bal(a)}</td></tr>`).join('');
+  let tx=B.txns;
+  if(q) tx=tx.filter(t=>((t.merchant||'')+' '+t.name+' '+(t.category||'')).toLowerCase().includes(q));
+  const billName=id=>{const b=S.bills.find(z=>z.id===id); return b?b.name:'a bill';};
+  const txRows=tx.slice(0,150).map(t=>`<tr class="bkt">
+     <td class="name"><span class="bn">${esc(t.merchant||t.name)}</span>
+       ${t.pending?' <span class="tag sched">pending</span>':''}
+       ${t.match_status==='confirmed'?` <span class="tag paid">paid ${esc(billName(t.match_bill_id))}</span>`:''}
+       <div class="cat"><span class="bkph">${mmdd(bkDate(t.txn_date))} · ${esc(accName(t.account_id))} · </span>${esc([t.category?t.category.replace(/_/g,' ').toLowerCase():'', t.merchant&&t.merchant!==t.name?t.name:''].filter(Boolean).join(' · '))}</div></td>
+     <td class="hidesm">${esc(accName(t.account_id))}</td>
+     <td>${mmdd(bkDate(t.txn_date))}</td>
+     <td class="r num">${+t.amount<0?`<span class="bkin">+${money(-t.amount)}</span>`:money(-t.amount)}</td></tr>`).join('');
+  const bkGrp=(title,n)=>`<tr class="grp"><td colspan="4"><span class="gname">${title}
+     <span class="gcount">${n}</span></span></td></tr>`;
+  $('tbl').innerHTML=`
+   <colgroup><col class="c-bill"><col class="c-tab"><col class="c-status"><col class="c-money"></colgroup>
+   <thead><tr><th>What</th><th class="hidesm">Account</th><th>Date</th><th class="r">Amount</th></tr></thead>
+   <tbody>${B.items.length
+     ? bkGrp('Accounts',B.accounts.filter(a=>!a.hidden).length)+accRows
+       + bkGrp('Activity, last 120 days',tx.length>150?'latest 150 of '+tx.length:tx.length)
+       + (txRows||`<tr><td colspan="4" class="hint" style="padding:18px">${q?'Nothing matches.':'No activity yet — new banks can take a few minutes.'}</td></tr>`)
+     : `<tr><td colspan="4" class="hint" style="padding:20px">No bank linked yet. Use <b>+ Link a bank</b>.</td></tr>`}</tbody>`;
+}
+// Menu → Bank feed
+function renderBankBox(){
+  const el=$('bankbox'); if(!el) return;
+  const it=S.bank.items;
+  el.innerHTML=(it.length? it.map(i=>`<div class="bkrow"><span>${esc(i.institution||'Bank')}</span>
+      <span class="hint">${i.status==='ok'?(i.last_sync?'synced '+bkAgo(i.last_sync):'linked')
+        :'<span style="color:var(--red)">needs sign-in</span>'}</span><span class="spacer"></span>
+      ${i.status!=='ok'?`<button class="mini" data-bk="re" data-id="${i.id}">Reconnect</button>`:''}
+      <button class="mini" data-bk="rm" data-id="${i.id}">Remove</button></div>`).join('')
+    : '<p class="hint" style="margin:0 0 9px">Link a bank to see real balances and activity, and to get '
+      +'“looks paid” suggestions on bills. Only you see it — never the people you share with.</p>')
+    +`<div class="row-flex" style="margin-top:9px"><button class="mini" data-bk="link">${it.length?'Link another bank':'Link a bank'}</button>`
+    +(it.length?'<button class="mini" data-bk="sync">Refresh now</button>':'')+'</div>';
 }
 
 /* ======================= VENDOR DIRECTORY ======================= */
@@ -4587,6 +4852,7 @@ function render(){
   $('dtabs').innerHTML=vis.map(t=>{
     let n='';
     if(t.k==='vend'){ n=String((S.vendors||[]).length||''); }
+    else if(t.k==='bank'){ n=money0(bankCash()); }
     else if(t.k==='next'){ const r=comingUp().filter(x=>!x.paid);
       const owed=r.reduce((s2,x)=>s2+Math.max(0,x.amount),0);
       n = r.length ? money0(owed) : ''; }
@@ -4608,12 +4874,12 @@ function render(){
   if(!opts.some(o=>o[0]===grp)) grp='none';
   $('gb').innerHTML=opts.map(([v,t])=>
     `<option value="${v}" ${v===grp?'selected':''}>${v==='none'?t:'Group by '+t.toLowerCase()}</option>`).join('');
-  $('gb').hidden = acct==='sum'||acct==='vend'||acctOf(acct).kind==='care';
+  $('gb').hidden = acct==='sum'||acct==='vend'||acct==='bank'||acctOf(acct).kind==='care';
   const sopts=acct==='next'?NEXT_SORTS:SORTS[kind];
   if(!sopts.some(o=>o[0]===srt)) srt='due';
   $('sb').innerHTML=sopts.map(([v,t])=>
     `<option value="${v}" ${v===srt?'selected':''}>Sort by ${t.toLowerCase()}</option>`).join('');
-  $('sb').hidden = acct==='sum'||acct==='vend'||acctOf(acct).kind==='care';
+  $('sb').hidden = acct==='sum'||acct==='vend'||acct==='bank'||acctOf(acct).kind==='care';
   if($('sf').value!==sf) $('sf').value=sf;      // keep the control in step with the state
   if($('q').value!==q && document.activeElement!==$('q')) $('q').value=q;
   $('addb').textContent=acct==='ann'?'+ Add annual charge':'+ Add bill';
@@ -4632,10 +4898,12 @@ function render(){
   renderVault();
   renderNotify();
   renderDigest();
+  renderBankBox();
   sectionSummaries();
   paintSections();
   if(acct==='next') renderNext();
   else if(acct==='vend') renderVendors();
+  else if(acct==='bank') renderBank();
   else if(acct==='sum') renderSummary();
   else if(acct==='ann') renderAnnual();
   else if(acctOf(acct).kind==='care'){ renderCare(); careLoad().then(()=>{ if(acctOf(acct).kind==='care') renderCare(); }); }
@@ -5086,6 +5354,8 @@ function sectionSummaries(){
   const hid=((S.prof&&S.prof.hidden_tabs)||[]).length;
   $('vtabs').textContent = hid? hid+' hidden' : S.tabs.length+' showing';
   $('vacct').textContent = (user&&user.email)?String(user.email).split('@')[0]:'';
+  { const it=S.bank.items, bad=it.filter(i=>i.status!=='ok').length;
+    $('vbank').textContent = !it.length ? 'off' : bad ? bad+' to reconnect' : it.length+(it.length>1?' banks':' bank'); }
   applyTheme();
 }
 document.querySelectorAll('.dhead').forEach(hd=>hd.onclick=()=>{
