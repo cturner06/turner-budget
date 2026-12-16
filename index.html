@@ -236,6 +236,12 @@ button.tilelink .l{min-height:auto;margin-bottom:6px}
 .bankline .warn{color:var(--red)}
 .bkwarn{display:flex;gap:10px;align-items:center;padding:7px 12px;margin:0 0 8px;border-radius:8px;background:var(--redw);font-size:13px}
 .bkin{color:var(--green)}
+.apon{color:var(--green);font-weight:500}
+.dly{color:var(--gold)} .dly.was{color:var(--red)}
+.dlyrow{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 10px;font-size:13px}
+.dlyrow input[type=date]{height:30px;font-size:13px}
+.apchk{display:flex;align-items:center;gap:7px;margin:2px 0 10px;font-size:13px;cursor:pointer}
+.apchk input{width:16px;height:16px;accent-color:#CFB53B}
 .bklink{background:none;border:0;padding:0 0 0 8px;font:inherit;font-size:12px;color:var(--gold);cursor:pointer}
 tr.bkoff td{opacity:.5}
 .bmatch{display:flex;flex-wrap:wrap;gap:4px;align-items:center;width:fit-content;max-width:100%;white-space:normal;
@@ -532,6 +538,10 @@ td.drawer{padding:0;background:rgba(0,0,0,.28)}
 #revbar:empty{display:none}
 .revnote{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
 .revnote .row-flex{margin-left:auto;gap:8px}
+#bkbar:empty,#mrbar:empty{display:none}
+.bkitem{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:9px 0;border-top:1px solid var(--rule2);font-size:13px}
+.bkitem .row-flex{margin-left:auto;gap:6px;flex-wrap:wrap}
+.bkpaid{color:var(--green)}
 #revwrap{position:fixed;inset:0;z-index:73;display:flex;align-items:center;justify-content:center;
   padding:20px;background:rgba(0,0,0,.62);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px)}
 #revbox{width:100%;max-width:780px;max-height:86vh;border-radius:14px;display:flex;flex-direction:column;
@@ -1078,7 +1088,7 @@ window.addEventListener('unhandledrejection',function(e){
  </div>
 </aside>
 <main class="wrap">
- <div id="revbar" class="noprint"></div><div id="msg"></div><div id="navtiles"></div><div class="tiles" id="tiles"></div>
+ <div id="revbar" class="noprint"></div><div id="bkbar" class="noprint"></div><div id="mrbar" class="noprint"></div><div id="msg"></div><div id="navtiles"></div><div class="tiles" id="tiles"></div>
  <div class="panel"><div class="ptop"><h2 id="ptitle">Bills</h2><span class="spacer"></span>
    <button id="addb" class="mini noprint">+ Add bill</button>
    <button id="fbtn" class="mini noprint" aria-haspopup="dialog">Filter &amp; sort<span id="fcount"></span></button></div>
@@ -1140,7 +1150,7 @@ window.addEventListener('unhandledrejection',function(e){
 const SB_URL='https://uqkycimmzuooavqpkzho.supabase.co';
 const SB_KEY='sb_publishable_qhoLJb5qPeJuD41IHe5RPQ_vJ41Vblz';
 const VAPID='BOP8m5f6aJiEeWlwMvSXptNrSrbUIIXTg4xolJKexdZUHinS8Zv7Ye-SJRTSTBaMY2e9kvB7fzi3SCqrn09KE4k';
-const BUILD='v76 \u00b7 pick bank accounts';
+const BUILD='v80 \u00b7 monthly bank review + vendor pop-outs';
 // Clear out any service worker left over from earlier builds. Runs once,
 // guarded, and nothing registers one again — two of these fighting each
 // other on every load is what made the page blink.
@@ -1656,7 +1666,7 @@ async function loadProfiles(){
 async function loadProfile(){
   localStorage.setItem('tb-pid',S.pid);
   S.prof=S.profiles.find(p=>p.id===S.pid);
-  const [t,b,p,sp,ar,pl,pp,dg,ap]=await Promise.all([
+  const [t,b,p,sp,ar,pl,pp,dg,ap,dl]=await Promise.all([
     db.from('bud_tabs').select('*').eq('profile_id',S.pid).order('sort'),
     db.from('bud_bills').select('*').eq('profile_id',S.pid).eq('archived',false),
     db.from('bud_payments').select('*').eq('profile_id',S.pid),
@@ -1665,7 +1675,8 @@ async function loadProfile(){
     db.from('bud_plans').select('*').eq('profile_id',S.pid).eq('done',false).order('created_at'),
     db.from('bud_plan_payments').select('*').eq('profile_id',S.pid),
     db.from('bud_digest_settings').select('*').eq('profile_id',S.pid),
-    db.from('bud_arr_payments').select('*').eq('profile_id',S.pid).order('due_date')]);
+    db.from('bud_arr_payments').select('*').eq('profile_id',S.pid).order('due_date'),
+    db.from('bud_bill_delays').select('*').eq('profile_id',S.pid)]);
   await vendLoad();
   const ts=await db.from('bud_tab_shares').select('*').eq('profile_id',S.pid);
   S.shares=ts.data||[];
@@ -1682,6 +1693,7 @@ async function loadProfile(){
   S.digest=(dg.data&&dg.data[0])||null;
   S.tabs=t.data; S.bills=b.data;
   S.pay={}; p.data.forEach(r=>S.pay[r.bill_id+'|'+r.period]=r);
+  S.delays={}; ((dl&&dl.data)||[]).forEach(r=>S.delays[r.bill_id+'|'+r.period]=r);
   S.splits={}; sp.data.forEach(r=>(S.splits[r.bill_id+'|'+r.period]=S.splits[r.bill_id+'|'+r.period]||[]).push(r));
   S.arr={}; ar.data.forEach(r=>S.arr[r.bill_id]=r);
   S.arrPays={}; ((ap&&ap.data)||[]).forEach(r=>(S.arrPays[r.bill_id]=S.arrPays[r.bill_id]||[]).push(r));
@@ -1699,7 +1711,12 @@ const TABS=()=>[{k:'next',n:'What is coming',c:'#C9A227'}]
   .concat([{k:'ann',n:'Annual'},{k:'vend',n:'Vendors'}])
   .concat(bankOn()?[{k:'bank',n:'Bank',c:'#3F7A8C'}]:[])
   .concat([{k:'sum',n:'Summary'}]);
+const delayOf=(b,p)=>(S.delays||{})[b.id+'|'+p]||null;
 function dueDate(b,m){
+  const dl=delayOf(b,per(m));
+  return dl ? new Date(dl.delay_to+'T00:00:00') : dueDate0(b,m);
+}
+function dueDate0(b,m){
   const ad=arrDue(b,per(m));
   if(ad.length){ const r=ad.find(z=>!z.paid_on)||ad[0]; return new Date(r.due_date+'T00:00:00'); }
   let day=b.due_day;
@@ -1871,6 +1888,32 @@ async function setPay(b,p,amount){
   else{const {error}=await db.from('bud_payments').insert({profile_id:S.pid,bill_id:b.id,period:p,
     amount,paid_on:new Date().toISOString().slice(0,10)});if(error)throw error;}
 }
+// Tick a part-paid bill: every part counts as paid, at the amounts actually paid.
+async function markSplits(b,p,on){
+  for(const s of (getSplits(b,p)||[])){ if(!!s.paid===on) continue;
+    const {error}=await db.from('bud_splits').update({paid:on}).eq('id',s.id); if(error) throw error; }
+}
+// Record one part payment (from the bank): fill an unpaid part, or start a split with the rest left open.
+async function addSplitPay(b,p,amt,owed){
+  const sp=(getSplits(b,p)||[]).slice().sort((x,y)=>x.seq-y.seq);
+  const open=sp.filter(x=>!x.paid);
+  const same=open.find(x=>Math.abs(+x.amount-amt)<0.01);
+  let seq=sp.reduce((m,x)=>Math.max(m,x.seq),0);
+  const ins=r=>db.from('bud_splits').insert(Object.assign({profile_id:S.pid,bill_id:b.id,period:p},r));
+  const chk=({error})=>{ if(error) throw error; };
+  if(same){ chk(await db.from('bud_splits').update({paid:true}).eq('id',same.id)); return; }
+  if(!sp.length){
+    chk(await ins({seq:1,amount:amt,paid:true}));
+    if(owed-amt>0.009) chk(await ins({seq:2,amount:+(owed-amt).toFixed(2),paid:false}));
+    return;
+  }
+  const first=open[0];
+  if(first){
+    const rest=+(+first.amount-amt).toFixed(2);
+    chk(await db.from('bud_splits').update({amount:amt,paid:true}).eq('id',first.id));
+    if(rest>0.009) chk(await ins({seq:++seq,amount:rest,paid:false}));
+  } else chk(await ins({seq:++seq,amount:amt,paid:true}));
+}
 async function clearSplits(b,p){const sp=getSplits(b,p);
   if(sp&&sp.length){const {error}=await db.from('bud_splits').delete().eq('bill_id',b.id).eq('period',p);if(error)throw error;}}
 
@@ -1905,6 +1948,11 @@ function billRow(x,m,opt){
     const ds=dueShort(x.b,m,x.when);
     const bits=[(ds?'<span class="dd">'+esc(ds)+'</span>':'')+(aN||esc(x.b.category||''))];
     if(opt.tab) bits.push(`<span style="color:${opt.tab.color}">${esc(opt.tab.name)}</span>`);
+    if(x.b.autopay) bits.push('<span class="apon">autopay</span>');
+    { const pp=per(m), bt=(S.bank&&S.bank.txns||[]).filter(t=>t.match_status==='confirmed'&&t.match_bill_id===x.b.id&&t.match_period===pp);
+      if(bt.length) bits.push('<span class="bkpaid">bank paid '+bt.map(t=>esc(money(t.amount))+' '+esc(mmdd(bkDate(t.txn_date)))).join(', ')+'</span>'); }
+    { const dl=delayOf(x.b,per(m)); if(dl){ const o=dueDate0(x.b,m);
+        bits.push(`<span class="dly${o<TODAY?' was':''}">delayed \u00b7 was due ${esc(mmdd(o))}</span>`); } }
     if(opt.when) bits.push('<span class="whn">'+opt.when+'</span>');
     if(R){ bits.push(R.paidN+' of '+R.dueN+' paid'); if(R.owing>0) bits.push(money0(R.owing)+' to run'); }
     return bits.filter(Boolean).join(' \u00b7 ');
@@ -2114,6 +2162,16 @@ function drawerHTML(x,m){
      <div class="shm">${esc(b.category||'')} \u00b7 ${esc(acctOf(b.tab_code).name)} \u00b7 ${lbl(m)} \u00b7 budget ${money(bg)}${
        act?' \u00b7 arrangement':''}</div></div>
      <button data-a="close" class="shx" aria-label="Close">&times;</button></div>
+   <label class="apchk noprint"><input type="checkbox" data-ap="${b.id}" ${b.autopay?'checked':''}> Autopay is set up</label>
+   ${arrInSpan(b,p)?'':(()=>{ const dl=delayOf(b,p), np=nextPayday();
+     return dl
+      ? `<div class="dlyrow noprint">Delayed to <b>${esc(mmdd(new Date(dl.delay_to+'T00:00:00')))}</b>
+           <span class="hint">was due ${esc(mmdd(dueDate0(b,m)))}</span>
+           <button class="mini" data-dly="undo" data-b="${b.id}" data-p="${p}">Undo delay</button></div>`
+      : `<div class="dlyrow noprint">Delay payment
+           ${np?`<button class="mini" data-dly="pay" data-b="${b.id}" data-p="${p}" data-d="${np.when.getFullYear()}-${String(np.when.getMonth()+1).padStart(2,'0')}-${String(np.when.getDate()).padStart(2,'0')}">To payday ${esc(mmdd(np.when))}</button>`:''}
+           <input type="date" id="dly-d" aria-label="Delay to date">
+           <button class="mini" data-dly="date" data-b="${b.id}" data-p="${p}">Delay</button></div>`; })()}
    <div class="shsec">Paid for ${lbl(m)}</div>
    <div class="shpay">${(sp||(pl&&pl.length)||arrInSpan(b,p))
        ?`<span class="splitsum">${money(C||0)}</span>`
@@ -2192,9 +2250,17 @@ function renderAccount(){
       ${vendNewFields('')}
       <button data-a="savenew">Add it</button><button data-a="cancelnew">Cancel</button></div>
      </div></td></tr>`:'';
+  const back=(()=>{ const was=[horizon,doneToo]; horizon=14; doneToo=false; let r=[];
+      try{ r=comingUp(); } finally{ horizon=was[0]; doneToo=was[1]; }
+      return r.filter(x=>x.kind==='bill'&&!x.paid&&x.tab&&x.tab.code===acct&&x.period<p); })();
+  const backHTML=back.length ? groupRow('Still open from earlier months',back.length,
+        back.reduce((t,x)=>t+Math.max(0,x.amount),0),0,10)
+      + (shut.has('Still open from earlier months')?'':back.map(x=>billRow({b:x.bill,when:x.when},monthOf(x.period),
+          {key:x.key,status:x.late?'late':'due',statusText:x.late?'Past due':'Delayed',when:'left over from '+MN[monthOf(x.period).getMonth()],when2:mmdd(x.when)})).join(''))
+    : '';
   const settled=x=>{const v=paidOf(x.b,p); return v!==null&&allPaid(x.b,p);};
   const live=rows.filter(x=>!settled(x)), cleared2=rows.filter(settled);
-  const body=bucket(sortRows(live,'acct'),'acct').map(([name,items])=>{
+  const body=backHTML+bucket(sortRows(live,'acct'),'acct').map(([name,items])=>{
     if(name===null) return items.map(rowHTML).join('');
     const gb=items.reduce((t,x)=>t+budgetOf(x.b,cur),0);
     const gc=items.reduce((t,x)=>t+(paidOf(x.b,p)||0),0);
@@ -2545,6 +2611,7 @@ function wire(){
           }
           return;
         }
+        if(getSplits(b,p)) return markSplits(b,p,on);
         await clearSplits(b,p);
         await setPay(b,p, on ? (b.is_annual? +b.amount : budgetOf(b,m)) : null);
       });};});
@@ -2619,6 +2686,8 @@ function wire(){
   }
   document.querySelectorAll('.dr [data-sp]').forEach(i=>i.onchange=()=>go(async()=>{
     const {error}=await db.from('bud_splits').update({amount:+i.value}).eq('id',i.dataset.sp);if(error)throw error;}));
+  document.querySelectorAll('.dr [data-ap]').forEach(i=>i.onchange=()=>go(async()=>{
+    const {error}=await db.from('bud_bills').update({autopay:i.checked}).eq('id',i.dataset.ap);if(error)throw error;}));
   document.querySelectorAll('.dr [data-spp]').forEach(i=>i.onchange=()=>go(async()=>{
     const {error}=await db.from('bud_splits').update({paid:i.checked}).eq('id',i.dataset.spp);if(error)throw error;}));
 }
@@ -3421,10 +3490,27 @@ function tick(key,on){
     }
     const b=x.bill, p=x.period;
     if(arrInSpan(b,p)) return arrMark(b,p,on);
+    if(getSplits(b,p)) return markSplits(b,p,on);
     await clearSplits(b,p);
     await setPay(b,p, on ? (x.kind==='annual'? +b.amount : budgetOf(b,cur)) : null);
   });
 }
+
+// Delay payment: this month only. Counts on the new date; the row keeps saying it was due earlier.
+document.addEventListener('click',e=>{
+  const k=e.target.closest('[data-dly]'); if(!k) return;
+  e.preventDefault(); e.stopPropagation();
+  const b=S.bills.find(z=>z.id===k.dataset.b), p=k.dataset.p; if(!b) return;
+  if(k.dataset.dly==='undo') return go(async()=>{
+    const {error}=await db.from('bud_bill_delays').delete().eq('bill_id',b.id).eq('period',p); if(error) throw error;
+    toast(b.name+' is back on its normal due date.'); });
+  const to=k.dataset.dly==='pay' ? k.dataset.d : (($('dly-d')||{}).value||'');
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(to)) return toast('Pick the date you will pay it.',true);
+  go(async()=>{
+    const {error}=await db.from('bud_bill_delays').upsert({profile_id:S.pid,bill_id:b.id,period:p,delay_to:to},{onConflict:'bill_id,period'});
+    if(error) throw error;
+    toast(b.name+' delayed to '+mmdd(new Date(to+'T00:00:00'))+'.'); });
+},true);
 
 /* ======================= BANK FEED (Plaid) ======================= */
 // Owner-only: the server (edge function bud-plaid) talks to Plaid and writes bud_bank_*;
@@ -3532,34 +3618,41 @@ function bankLine(){
 // A bank charge that looks like this bill: right amount, near the due date, and the name lines up.
 const BK_STOP=new Set(['the','and','bill','bills','payment','pymt','pay','monthly','card','loan','inc','llc','for',
   'online','bank','web','ach','debit','purchase','autopay','auto']);
-const bkWords=s=>String(s||'').toLowerCase().replace(/[^a-z0-9 ]/g,' ').split(/\s+/)
+const bkWords=s=>String(s||'').toLowerCase().replace(/[&']/g,'').replace(/[^a-z0-9 ]/g,' ').split(/\s+/)
   .filter(w=>w.length>=3&&!BK_STOP.has(w));
 function bankMatch(b,p){
   const off=new Set(S.bank.accounts.filter(a=>a.hidden).map(a=>a.id));
   const T=S.bank.txns.filter(t=>!off.has(t.account_id)); if(!T.length) return null;
-  if(b.is_annual||b.is_example||getSplits(b,p)||(plansOf(b)||[]).length||arrInSpan(b,p)) return null;
-  const m=monthOf(p), want=budgetOf(b,m); if(!(want>0)) return null;
-  const due=dueDate(b,m);
+  if(b.is_annual||b.is_example||(plansOf(b)||[]).length||arrInSpan(b,p)) return null;
+  const m=monthOf(p), sp=getSplits(b,p);
+  const want=sp ? sp.filter(x=>!x.paid).reduce((t,x)=>t+ +x.amount,0) : budgetOf(b,m);
+  if(!(want>0.009)) return null;
+  const due=dueDate(b,m), late=due<TODAY;
   const keys=new Set(bkWords(b.name).concat(bkWords((vendorOf(b)||{}).name)));
-  let best=null, bd=99;
+  let best=null, bd=99, part=null, pd=99;
   for(const t of T){
     if(!(+t.amount>0)||t.match_status==='confirmed') continue;
     if(t.match_status==='dismissed'&&t.match_bill_id===b.id) continue;
-    const d=Math.abs((bkDate(t.txn_date)-due)/864e5); if(d>10) continue;
+    if(sp&&sp.some(x=>x.paid&&Math.abs(+x.amount - +t.amount)<0.01)) continue;   // that part is already recorded
+    const days=(bkDate(t.txn_date)-due)/864e5, d=Math.abs(days);
+    // up to 10 days either side; a bill already past due also takes anything paid since
+    if(d>10 && !(late && days>0)) continue;
     const diff=Math.abs(+t.amount-want);
     const named=bkWords((t.merchant||'')+' '+t.name).some(w=>keys.has(w));
     if((named ? diff<=Math.max(1,want*0.05) : (diff<0.01&&d<=5)) && d<bd){ best=t; bd=d; }
+    else if(named && +t.amount>=1 && +t.amount<want-Math.max(1,want*0.05) && d<pd){ part=t; pd=d; }
   }
-  return best;
+  if(best) return {t:best,kind:'full',want};
+  return part ? {t:part,kind:'part',want} : null;
 }
 function bankHint(b,p){
   if(!bankOn()) return '';
-  const t=bankMatch(b,p); if(!t) return '';
-  const a=S.bank.accounts.find(z=>z.id===t.account_id)||{};
+  const mt=bankMatch(b,p); if(!mt) return '';
+  const t=mt.t, a=S.bank.accounts.find(z=>z.id===t.account_id)||{};
+  const at=`${money(t.amount)} ${mmdd(bkDate(t.txn_date))}${t.pending?' (pending)':''}`;
   return `<div class="bmatch noprint" title="${esc((t.merchant||t.name)+' · '+t.txn_date+(a.mask?' · ··'+a.mask:''))}">`
-    +`Looks paid ${money(t.amount)} ${mmdd(bkDate(t.txn_date))}${t.pending?' (pending)':''} — confirm?`
-    +`<button class="mini" data-bm="yes" data-bmb="${b.id}" data-bmp="${p}" data-bmt="${t.id}">Yes</button>`
-    +`<button class="mini" data-bm="no" data-bmb="${b.id}" data-bmp="${p}" data-bmt="${t.id}">No</button></div>`;
+    +`Bank paid ${at}${mt.kind==='part'?' of '+money(mt.want):''} \u2014`
+    +`<button class="mini" data-bkr="open" data-b="${b.id}" data-p="${p}">Check</button></div>`;
 }
 // Yes = record the bill paid with the bank's amount and date. No = never suggest that charge for that bill again.
 document.addEventListener('click',e=>{
@@ -3579,9 +3672,11 @@ document.addEventListener('click',e=>{
   }
   const b=S.bills.find(z=>z.id===k.dataset.bmb), t=S.bank.txns.find(z=>z.id===k.dataset.bmt), p=k.dataset.bmp;
   if(!b||!t) return;
-  const yes=k.dataset.bm==='yes';
+  const yes=k.dataset.bm!=='no', part=k.dataset.bm==='part';
   go(async()=>{
-    if(yes){
+    if(part) await addSplitPay(b,p,+t.amount,+k.dataset.bmw);
+    else if(yes && getSplits(b,p)) await markSplits(b,p,true);
+    else if(yes){
       await clearSplits(b,p);
       const r=getPay(b,p);
       const {error}= r ? await db.from('bud_payments').update({amount:+t.amount,paid_on:t.txn_date}).eq('id',r.id)
@@ -3591,11 +3686,87 @@ document.addEventListener('click',e=>{
     const {error}=await db.from('bud_bank_txns').update({match_bill_id:b.id,match_status:yes?'confirmed':'dismissed'}).eq('id',t.id);
     if(error) throw error;
     await bankLoad();
-    toast(yes? b.name+' marked paid from the bank.' : 'Got it — that charge won’t be suggested for '+b.name+' again.');
+    toast(part? 'Part payment of '+money(t.amount)+' added to '+b.name+'.' : yes? b.name+' marked paid from the bank.' : 'Got it — that charge won’t be suggested for '+b.name+' again.');
   });
 },true);
 
 let bankAuto=false, bankShowHidden=false;
+
+/* Bank check: after a bank update, each payment that looks like a bill is asked about once.
+   Keep it full / split / delay the rest / new amount / not this bill. Nothing changes until a pick. */
+let bkRevOpen=false, bkRevFocus=null, bkRevList=[];
+function bankPending(){
+  if(!bankOn()) return [];
+  const was=[horizon,doneToo]; horizon=14; doneToo=false; let r=[];
+  try{ r=comingUp(); } finally{ horizon=was[0]; doneToo=was[1]; }
+  const out=[], seen=new Set();
+  const add=(b,p,when)=>{ const mt=bankMatch(b,p); if(mt&&!seen.has(mt.t.id)){ seen.add(mt.t.id); out.push({b,p,when,mt}); } };
+  if(bkRevFocus){ const b=S.bills.find(z=>z.id===bkRevFocus.b);
+    if(b&&!allPaid(b,bkRevFocus.p)) add(b,bkRevFocus.p,dueDate(b,monthOf(bkRevFocus.p))); }
+  r.filter(x=>x.kind==='bill'&&!x.paid).forEach(x=>add(x.bill,x.period,x.when));
+  return out;
+}
+function bankBar(){
+  const el=$('bkbar'); if(!el) return;
+  bkRevList=bankPending();
+  if(!bkRevList.length){ el.innerHTML=''; bkRevOpen=false; return; }
+  const n=bkRevList.length;
+  const head=`<div><b>Bank update \u2014 ${n} payment${n>1?'s':''} to check</b><br>
+     <span class="hint">These look like your bills. Nothing changes until you pick.</span></div>`;
+  if(!bkRevOpen){ el.innerHTML=`<div class="note revnote">${head}<div class="row-flex">
+      <button class="pay" data-bkr="open">Check</button></div></div>`; return; }
+  const np=nextPayday();
+  el.innerHTML=`<div class="note">${head}${bkRevList.map((it,i)=>{
+      const t=it.mt.t, a=S.bank.accounts.find(z=>z.id===t.account_id)||{}, part=it.mt.kind==='part';
+      const amt=+t.amount, owed=it.mt.want, rest=+(owed-amt).toFixed(2);
+      return `<div class="bkitem"><div><b>${esc(it.b.name)}</b>
+          <span class="hint">${esc(MN[monthOf(it.p).getMonth()])} bill \u00b7 due ${esc(mmdd(dueDate0(it.b,monthOf(it.p))))} \u00b7 owed ${money(owed)}</span><br>
+          Bank paid <b>${money(amt)}</b> on ${esc(mmdd(bkDate(t.txn_date)))}${t.pending?' (pending)':''}
+          <span class="hint">${esc(a.name||'')}${a.mask?' \u00b7\u00b7'+esc(a.mask):''}</span></div>
+        <div class="row-flex">
+          <button class="mini" data-bkr="full" data-i="${i}">Paid in full</button>
+          ${part?`<button class="mini" data-bkr="split" data-i="${i}">Split \u2014 ${money(rest)} left</button>`:''}
+          ${part&&np?`<button class="mini" data-bkr="delay" data-i="${i}">Delay the rest to ${esc(mmdd(np.when))}</button>`:''}
+          ${Math.abs(amt-budgetOf(it.b,monthOf(it.p)))>0.009?`<button class="mini" data-bkr="amount" data-i="${i}">New amount ${money(amt)}</button>`:''}
+          <button class="mini" data-bkr="no" data-i="${i}">Not this bill</button></div></div>`; }).join('')}
+     <div class="row-flex" style="margin-top:8px"><button class="mini" data-bkr="close">Done</button></div></div>`;
+}
+async function payWith(b,p,amt,date){
+  const r=getPay(b,p);
+  const {error}= r ? await db.from('bud_payments').update({amount:amt,paid_on:date}).eq('id',r.id)
+    : await db.from('bud_payments').insert({profile_id:S.pid,bill_id:b.id,period:p,amount:amt,paid_on:date});
+  if(error) throw error;
+}
+document.addEventListener('click',e=>{
+  const k=e.target.closest('[data-bkr]'); if(!k) return;
+  e.preventDefault(); e.stopPropagation();
+  const a=k.dataset.bkr;
+  if(a==='open'){ bkRevOpen=true; if(k.dataset.b) bkRevFocus={b:k.dataset.b,p:k.dataset.p};
+    bankBar(); const el=$('bkbar'); if(el) el.scrollIntoView({behavior:'smooth',block:'start'}); return; }
+  if(a==='close'){ bkRevOpen=false; bkRevFocus=null; return bankBar(); }
+  const it=bkRevList[+k.dataset.i]; if(!it) return;
+  const {b,p,mt}=it, t=mt.t, amt=+t.amount, m=monthOf(p);
+  go(async()=>{
+    if(a==='full'){ if(getSplits(b,p)) await markSplits(b,p,true); else await payWith(b,p,budgetOf(b,m),t.txn_date); }
+    else if(a==='split') await addSplitPay(b,p,amt,mt.want);
+    else if(a==='delay'){ await addSplitPay(b,p,amt,mt.want);
+      const w=nextPayday().when, iso=w.getFullYear()+'-'+String(w.getMonth()+1).padStart(2,'0')+'-'+String(w.getDate()).padStart(2,'0');
+      const {error}=await db.from('bud_bill_delays').upsert({profile_id:S.pid,bill_id:b.id,period:p,delay_to:iso},{onConflict:'bill_id,period'});
+      if(error) throw error; }
+    else if(a==='amount'){ const {error}=await db.from('bud_bills').update({amount:amt}).eq('id',b.id); if(error) throw error;
+      await clearSplits(b,p); await payWith(b,p,amt,t.txn_date); }
+    const {error}=await db.from('bud_bank_txns').update(a==='no'
+        ? {match_bill_id:b.id,match_status:'dismissed'}
+        : {match_bill_id:b.id,match_status:'confirmed',match_period:p}).eq('id',t.id);
+    if(error) throw error;
+    if(bkRevFocus&&bkRevFocus.b===b.id) bkRevFocus=null;
+    await bankLoad();
+    toast({full:b.name+' marked paid in full.', split:'Part payment of '+money(amt)+' added to '+b.name+'.',
+      delay:money(amt)+' recorded; the rest of '+b.name+' moved to payday.',
+      amount:b.name+' is now '+money(amt)+' a month, and this one is paid.',
+      no:'Got it \u2014 that payment won\u2019t be offered for '+b.name+' again.'}[a]);
+  });
+},true);
 function renderBank(){
   $('sumview').hidden=true; $('tiles').hidden=false;
   document.querySelector('.panel').hidden=false; $('foothint').hidden=true;
@@ -3675,6 +3846,81 @@ function renderBankBox(){
     +(it.length?'<button class="mini" data-bk="sync">Refresh now</button>':'')+'</div>';
 }
 
+/* Monthly bank review: once a month, look for charges that repeat (2+ months, about the same day
+   and amount) and are not on the budget. Add as a bill, or say it is not a bill (never asked again). */
+const MRKEY=()=>'bank-review-'+TODAY.getFullYear()+'-'+String(TODAY.getMonth()+1).padStart(2,'0');
+let mrOpen=false, mrList=[], mrLater=false;
+const mrKey=t=>bkWords((t.merchant||t.name).replace(/\d+/g,' ')).slice(0,3).join(' ');
+const mrCat=c=>({RENT_AND_UTILITIES:'Utilities',LOAN_PAYMENTS:'Loan',ENTERTAINMENT:'Subscription',
+  GENERAL_SERVICES:'Subscription',MEDICAL:'Medical',TRANSPORTATION:'Auto'})[c]||'Other';
+function monthlyFinds(){
+  if(!bankOn()) return [];
+  const off=new Set(S.bank.accounts.filter(a=>a.hidden).map(a=>a.id));
+  const credit=new Set(S.bank.accounts.filter(a=>a.type==='credit').map(a=>a.id));
+  const known=new Set(); S.bills.forEach(b=>bkWords(b.name).concat(bkWords((vendorOf(b)||{}).name)).forEach(w=>known.add(w)));
+  const groups={};
+  for(const t of S.bank.txns){
+    if(off.has(t.account_id)||!(+t.amount>0)||t.pending||t.match_status==='confirmed') continue;
+    if(['TRANSFER_IN','TRANSFER_OUT','INCOME'].includes(t.category)) continue;
+    const k=mrKey(t); if(!k) continue;
+    (groups[k]=groups[k]||[]).push(t);
+  }
+  const out=[];
+  for(const [k,ts] of Object.entries(groups)){
+    if(stepSeen('bank-ignore:'+k)) continue;
+    if(bkWords(k).some(w=>known.has(w))) continue;                 // already a bill
+    const amtsAll=ts.map(t=>+t.amount);
+    if(S.bills.some(b=>!b.archived&&amtsAll.some(v=>Math.abs(v-(+b.amount))<0.01))) continue;  // same amount as a bill already budgeted
+    const byMonth={}; ts.forEach(t=>{ const mk=t.txn_date.slice(0,7); (byMonth[mk]=byMonth[mk]||[]).push(t); });
+    const months=Object.keys(byMonth).sort(); if(months.length<2) continue;
+    const one=months.map(mk=>byMonth[mk][0]);                     // one charge a month
+    const amts=one.map(t=>+t.amount).sort((a,b)=>a-b), med=amts[Math.floor(amts.length/2)];
+    if(!one.every(t=>Math.abs(+t.amount-med)<=Math.max(2,med*0.15))) continue;
+    const days=one.map(t=>+t.txn_date.slice(8,10)).sort((a,b)=>a-b), day=days[Math.floor(days.length/2)];
+    if(!one.every(t=>Math.abs(+t.txn_date.slice(8,10)-day)<=5||Math.abs(+t.txn_date.slice(8,10)-day)>=26)) continue;
+    const last=one[one.length-1], acc=S.bank.accounts.find(a=>a.id===last.account_id)||{};
+    out.push({k, name:last.merchant||last.name, amount:+med.toFixed(2), day, months:months.length,
+      cat:mrCat(last.category), card:credit.has(last.account_id), acc:acc.name||'', mask:acc.mask||''});
+  }
+  return out.sort((a,b)=>b.amount-a.amount);
+}
+function monthBar(){
+  const el=$('mrbar'); if(!el) return;
+  if(!bankOn()||mrLater||stepSeen(MRKEY())){ el.innerHTML=''; return; }
+  mrList=monthlyFinds();
+  if(!mrList.length){ el.innerHTML=''; return; }
+  const n=mrList.length;
+  const head=`<div><b>Monthly bank review \u2014 ${n} repeating charge${n>1?'s':''} not in your budget</b><br>
+     <span class="hint">Seen in 2 or more months at about the same amount and day.</span></div>`;
+  if(!mrOpen){ el.innerHTML=`<div class="note revnote">${head}<div class="row-flex">
+      <button class="pay" data-mr="open">Review</button><button class="mini" data-mr="later">Not now</button></div></div>`; return; }
+  const tabs=S.tabs.filter(a=>a.kind==='account'&&!hidden(a.code));
+  el.innerHTML=`<div class="note">${head}${mrList.map((f,i)=>`<div class="bkitem"><div><b>${esc(f.name)}</b>
+        <span class="hint">about ${money(f.amount)} \u00b7 around day ${f.day} \u00b7 ${f.months} months
+        \u00b7 ${esc(f.acc)}${f.mask?' \u00b7\u00b7'+esc(f.mask):''}</span></div>
+      <div class="row-flex"><select data-mrtab="${i}" aria-label="Which tab">${tabs.map(a=>`<option value="${esc(a.code)}"${a.code==='f'?' selected':''}>${esc(a.name)}</option>`).join('')}</select>
+        <button class="mini" data-mr="add" data-i="${i}">Add as bill</button>
+        <button class="mini" data-mr="no" data-i="${i}">Not a bill</button></div></div>`).join('')}
+     <div class="row-flex" style="margin-top:8px"><button class="mini" data-mr="done">Done for this month</button></div></div>`;
+}
+document.addEventListener('click',e=>{
+  const k=e.target.closest('[data-mr]'); if(!k) return;
+  e.preventDefault(); e.stopPropagation();
+  const a=k.dataset.mr;
+  if(a==='open'){ mrOpen=true; return monthBar(); }
+  if(a==='later'){ mrLater=true; return monthBar(); }
+  if(a==='done'){ mrOpen=false; markSeen([MRKEY()]); return monthBar(); }
+  const f=mrList[+k.dataset.i]; if(!f) return;
+  if(a==='no'){ markSeen(['bank-ignore:'+f.k]); toast(f.name+' won\u2019t be suggested again.'); return monthBar(); }
+  const tab=(document.querySelector(`[data-mrtab="${k.dataset.i}"]`)||{}).value||'f';
+  go(async()=>{
+    const {error}=await db.from('bud_bills').insert({profile_id:S.pid,tab_code:tab,name:f.name,category:f.cat,
+      amount:f.amount,due_day:Math.min(31,Math.max(1,f.day))});
+    if(error) throw error;
+    toast(f.name+' added to '+acctOf(tab).name+' at '+money(f.amount)+', due day '+f.day+'.');
+  });
+},true);
+
 /* ======================= VENDOR DIRECTORY ======================= */
 const VKEY='_vendors';                 // vendor secrets get their own vault key
 let vendOpen=null, vendShow={}, vendAdd=false, vendQ='';
@@ -3727,7 +3973,10 @@ function renderVendors(){
             :'<span class="hint">no password</span>'}</td>
       <td class="r num">${money(bills.reduce((s,b)=>s+budgetOf(b,cur),0))}</td>
       <td class="act noprint"><button class="menu" data-vend="${v.id}">&#8943;</button></td></tr>`
-    + (open?`<tr><td colspan="5" class="drawer"><div class="dr">
+    + (open?`<tr class="drawerrow"><td colspan="5" class="drawer"><div class="dr">
+        <div class="shd"><div><div class="shn">${esc(v.name)}</div>
+          <div class="shm">${bills.length} bill${bills.length===1?'':'s'} \u00b7 ${money(bills.reduce((t,b)=>t+budgetOf(b,cur),0))} this month${v.autopay?' \u00b7 autopay':''}</div></div>
+          <button data-va="close" data-id="${v.id}" class="shx" aria-label="Close">&times;</button></div>
         <div class="acts">
           ${v.login_url?`<button data-va="open" data-id="${v.id}" class="pay">Pay this</button>`:''}
           ${v.secret_ct&&V.open ? (shown!==undefined
@@ -3736,8 +3985,7 @@ function renderVendors(){
             : `<button data-va="show" data-id="${v.id}">Show password</button>`)
             : v.secret_ct?'<span class="hint" style="align-self:center">Unlock the vault to read it</span>':''}
           <button data-va="edit" data-id="${v.id}">Edit</button>
-          <button data-va="del" data-id="${v.id}" class="danger">Remove</button>
-          <button data-va="close" style="margin-left:auto">Close</button></div>
+          <button data-va="del" data-id="${v.id}" class="danger">Remove</button></div>
         ${shown!==undefined?`<div class="crow" style="margin-top:10px">
           <code>${esc(shown.password||'(none)')}</code>
           ${shown.pin?`<code>${esc(shown.pin)}</code>`:''}</div>`:''}
@@ -3763,7 +4011,7 @@ function renderVendors(){
    <colgroup><col class="c-bill"><col class="c-tab"><col class="c-status"><col class="c-money"><col class="c-act"></colgroup>
    <thead><tr><th>Vendor</th><th class="hidesm">Username</th><th>Login</th>
      <th class="r">This month</th><th class="c noprint">Edit</th></tr></thead>
-   <tbody>${vendAdd===true?`<tr><td colspan="5" class="drawer">${vendForm(null)}</td></tr>`:''}
+   <tbody>${vendAdd===true?`<tr class="drawerrow"><td colspan="5" class="drawer">${vendForm(null)}</td></tr>`:''}
      ${list.map(row).join('')||`<tr><td colspan="5" class="hint" style="padding:20px">${
        all.length?'Nothing matches.':'No vendors yet. Add one, or open a bill and attach it.'}</td></tr>`}</tbody>`;
 
@@ -4919,7 +5167,7 @@ function render(){
   else if(acctOf(acct).kind==='care'){ renderCare(); careLoad().then(()=>{ if(acctOf(acct).kind==='care') renderCare(); }); }
   else renderAccount();
   $('navtiles').innerHTML = acct==='sum' ? '' : paydayTiles();
-  revBar();
+  revBar(); bankBar(); monthBar();
   wireTiles();
   liftSheet();
   wireGrips();
@@ -5337,6 +5585,7 @@ on('baseopen',()=>revOpen());
 on('touropen',()=>startTour());
 on('instopen',()=>startTour('install'));
 function closeSheet(){
+  vendOpen=null; vendAdd=false;
   drawer=null; drawerKey=null; drawerM=null; editing=null; moving=null;
   dpanel=null; credOpen=null; pasteFor=null; render();
 }
