@@ -463,6 +463,7 @@ html[data-theme="light"] .tgl .track{background:rgba(0,0,0,.1)}
 .pperson .pem{display:block;color:var(--ink);font-size:14px;word-break:break-all}
 .pperson .pst{display:block;font-size:12px;color:var(--mute);margin-top:2px}
 .pperson.out .pem{color:var(--mute)}
+.pperson .tgl{padding:6px 0 0 12px}
 /* manual order */
 .grip{display:inline-flex;align-items:center;justify-content:center;width:20px;height:26px;margin-right:6px;
   color:var(--mute);font-size:17px;line-height:1;cursor:grab;touch-action:none;user-select:none;
@@ -688,6 +689,12 @@ tr.picked td{background:rgba(207,181,59,.1)!important}
 #toast.on{opacity:1}
 #toast.bad{color:#F0978F;border-color:rgba(224,102,92,.4)}
 
+/* feedback button (v84): the owner only */
+#fbk{position:fixed;right:14px;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:57;width:46px;height:46px;padding:0;
+  border-radius:50%;display:grid;place-items:center;background:var(--coal);color:var(--gold);border:1px solid var(--edge);box-shadow:0 10px 26px rgba(0,0,0,.4)}
+#fbkd{width:min(460px,calc(100vw - 20px));padding:18px;border-radius:14px;background:var(--coal);color:var(--ink);border:1px solid var(--edge)}
+#fbkd::backdrop{background:rgba(0,0,0,.6)}
+#fbkd textarea{width:100%;font:400 16px/1.5 Archivo,sans-serif;color:var(--ink);background:var(--glass);border:1px solid var(--edge);border-radius:8px;padding:10px 12px;margin-top:10px;resize:vertical}
 
 /* ---------- light ---------- */
 html[data-theme="light"]{
@@ -1096,7 +1103,13 @@ window.addEventListener('unhandledrejection',function(e){
  <div id="sumview" hidden></div>
  <p class="hint" style="margin-top:12px" id="foothint"><b>Last</b> is locked — what cleared, for reference.
   <b>Current</b> is the month you are working. <b>Next</b> is for anything you pay early.</p>
-</main></div>
+</main>
+<button id="fbk" class="noprint" title="Feedback" aria-label="Send feedback" hidden><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-8 8H4l2-3.2A8 8 0 1 1 21 12z"/></svg></button>
+</div>
+<dialog id="fbkd" class="noprint" aria-label="Feedback"><form method="dialog"><div class="shn" style="font:600 17px/1.25 Archivo,sans-serif">Feedback</div>
+ <textarea id="fbkt" rows="4" maxlength="800" aria-label="Your note" placeholder="What should change?"></textarea>
+ <p class="hint" id="fbkw" style="margin:8px 0"></p><p id="fbke" role="alert" style="margin:0 0 8px;color:var(--red);font-size:13.5px"></p>
+ <div class="row-flex"><span class="spacer"></span><button>Cancel</button><button type="button" id="fbkok" class="pay">Send</button></div></form></dialog>
 <div id="selbar" class="noprint" hidden>
  <div class="wrap selinner">
   <span class="selcount" id="sel-n"></span>
@@ -1150,7 +1163,7 @@ window.addEventListener('unhandledrejection',function(e){
 const SB_URL='https://uqkycimmzuooavqpkzho.supabase.co';
 const SB_KEY='sb_publishable_qhoLJb5qPeJuD41IHe5RPQ_vJ41Vblz';
 const VAPID='BOP8m5f6aJiEeWlwMvSXptNrSrbUIIXTg4xolJKexdZUHinS8Zv7Ye-SJRTSTBaMY2e9kvB7fzi3SCqrn09KE4k';
-const BUILD='v82 \u00b7 buy now pay later check + fixes';
+const BUILD='v84 \u00b7 feedback button';
 // Clear out any service worker left over from earlier builds. Runs once,
 // guarded, and nothing registers one again — two of these fighting each
 // other on every load is what made the page blink.
@@ -1617,12 +1630,12 @@ function tidyUrl(){ try{history.replaceState({},'',HOME);}catch(e){} }
 async function start(){
   $('gate').hidden=true;$('boot').hidden=false;$('boot').textContent='Loading your budget…';
   try{
-    // Anyone can make an account; they get in once invited or once a tab is shared with them
+    // Anyone can make an account; they get in once the owner turns Budget on for them, or once a tab is shared with them
     const [g,inv]=await Promise.all([db.rpc('bud_gate'),db.rpc('core_has_access',{p_app:'bud'})]);
     if(g.error) throw g.error;
-    if(g.data!==true){ waiting(); return; }
+    if(g.data!==true){ await waiting(); return; }
     await loadProfiles();
-    if(!S.profiles.length && inv.data!==true){ waiting(); return; }
+    if(!S.profiles.length && inv.data!==true){ await waiting(); return; }
     if(!S.profiles.length){
       // first run on a fresh account: an empty household of their own
       const {data,error}=await db.rpc('bud_create_household',{p_name:'My household'});
@@ -1646,7 +1659,15 @@ async function start(){
   }
 }
 // Signed in but nothing shared yet: say so plainly, with a way to check again or leave
-function waiting(){
+async function waiting(){
+  // Invited people wait until the owner turns Budget on for them
+  const w=await db.rpc('core_waiting',{p_app:'bud'});
+  if(w.data===true){
+    stuck('Your account is ready. Chris needs to turn Budget on for you. Tap Check again after that.','ok');
+    $('gblank').hidden=true;
+    $('gretry').textContent='Check again';
+    return;
+  }
   stuck('Your account is ready. Start a blank budget of your own, or wait for someone to share '
     +'a household or tab with you and tap Check again.','ok');
   $('gblank').hidden=false;
@@ -2371,7 +2392,7 @@ function renderAccount(){
       toast('Invite sent to '+em+'. Switch Budget on for them when you are ready.');
       return;
     }
-    if(error) throw error; toast(em+' can now open '+A.name);});
+    if(error) throw error; toast(await needsOk(em) ? A.name+' is shared. Turn Budget on for '+em+' under Menu, People and apps.' : em+' can now open '+A.name);});
   document.querySelectorAll('[data-sh]').forEach(b=>b.onclick=()=>go(async()=>{
     const {error}=await db.rpc('bud_unshare_tab',{p_id:S.pid,p_code:acct,p_user:b.dataset.sh});
     if(error) throw error;}));
@@ -5221,7 +5242,7 @@ async function renderMembers(){
     const em=prompt('Email address of the person to invite.\nThey need an account here already.');
     if(!em||!em.trim()) return;
     go(async()=>{const {error}=await db.rpc('bud_share_profile',{p_id:S.pid,p_email:em.trim()});
-      if(error) throw error; await loadProfiles(); toast(em.trim()+' is in '+S.prof.name);});};
+      if(error) throw error; await loadProfiles(); toast(await needsOk(em.trim()) ? 'Shared. Turn Budget on for '+em.trim()+' under Menu, People and apps.' : em.trim()+' is in '+S.prof.name);});};
   const lv=$('m-leave');
   if(lv) lv.onclick=()=>{
     if(!confirm('Leave "'+S.prof.name+'"? You keep your own household.')) return;
@@ -5365,13 +5386,36 @@ function liftSheet(){
   sh.scrollTop=top;
 }
 /* ================= PEOPLE AND APPS (owner only) ================= */
-// One toggle per app. On = everyone the owner invited can open it; nobody else.
+// One toggle per app, and one per invited person for each app that is on. A person gets in
+// only when both are on, so a new invite waits until the owner turns them on here.
 // The database refuses every change unless the caller is the owner, so hiding
 // this panel from everyone else is a courtesy, not the lock.
 let isOwner=false, peopleApps=null;
 async function ownerCheck(){
   try{ const {data}=await db.rpc('core_is_owner'); isOwner=data===true; }catch(_){ isOwner=false; }
-  $('peoplehd').hidden=!isOwner;
+  $('peoplehd').hidden=!isOwner; $('fbk').hidden=!isOwner;
+}
+// Feedback button: a note becomes a planner task tagged Feedback on the Budget App list.
+// Only the kind of screen goes along: no account, bill or person's name, and no amounts.
+function fbkPage(){ const k=acctOf(acct).kind; return ({next:'What is coming',ann:'Annual',vend:'Vendors',bank:'Bank',sum:'Summary'})[acct]||(k==='care'?'Care tab':'Bill tab'); }
+$('fbk').onclick=()=>{ $('fbkw').textContent='From Budget, '+fbkPage()+'. Saves to Budget App in your planner.'; $('fbke').textContent=''; $('fbkd').showModal(); $('fbkt').focus(); };
+$('fbkok').onclick=async()=>{
+  const b=$('fbkok'), t=$('fbkt'), v=t.value.replace(/\s+/g,' ').trim(); if(!v){ t.focus(); return; }
+  b.disabled=true; $('fbke').textContent='';
+  try{
+    const r=await db.from('todo_lists').select('id,name,project_id,todo_projects(name)').eq('owner_id',user.id).eq('kind','todo').order('sort_order'); if(r.error) throw r.error;
+    const l=r.data.find(x=>x.todo_projects&&x.todo_projects.name.trim().toLowerCase()==='budget app')||r.data.find(x=>!x.project_id); if(!l) throw new Error('No To Do list in the planner');
+    const w=await db.from('todo_items').insert({list_id:l.id,title:v+' \u2014 Budget, '+fbkPage(),source:'Feedback'}); if(w.error) throw w.error;
+    t.value=''; $('fbkd').close(); toast('Feedback saved');
+  }catch(e){ console.error(e); $('fbke').textContent='Not sent. Your note is still here, so try again.'; }
+  b.disabled=false;
+};
+// True when the owner has shared something with an invited person who is still waiting
+async function needsOk(em){
+  const {data,error}=await db.rpc('core_list_users');
+  if(error) return false;               // not the owner: nothing to turn on
+  const u=(data||[]).find(x=>(x.email||'').toLowerCase()===em.toLowerCase());
+  return !!u && u.invited && !u.is_owner && !(u.access||{}).bud;
 }
 async function loadPeople(){
   const box=$('peoplebox');
@@ -5393,26 +5437,37 @@ function paintPeople(apps,list){
         <span class="tname">${esc(a.name)}</span>
         <input type="checkbox" data-app="${esc(a.code)}" data-an="${esc(a.name)}" ${a.open_to_invited?'checked':''}>
         <span class="track" aria-hidden="true"><span class="knob"></span></span></label>`).join('')}</div>
-    <p class="hint" style="margin:8px 0 12px">On means everyone you have invited can open it.
-      Anyone who was not invited cannot. You always have every app.</p>
+    <p class="hint" style="margin:8px 0 12px">Someone you invite can open an app only after you turn it on for them below.
+      A switch up here that is off closes that app to everyone you invited.</p>
     <div class="pinv"><input id="pp-em" type="email" inputmode="email" autocomplete="off"
         placeholder="name@example.com" aria-label="Email to invite">
       <button id="pp-go" class="mini">Invite</button></div>
     <div class="plist">${list.map(u=>{
+      const mine=u.access||{}, on=apps.filter(a=>a.open_to_invited);
       const st=u.is_owner?'Owner'
-        : !u.invited ? 'Not invited \u00b7 no access'
+        : !u.invited ? 'Made their own account \u00b7 only what is shared with them or started by them'
         : !u.last_sign_in_at ? 'Invited \u00b7 has not signed in yet'
         : 'Invited \u00b7 last signed in '+when(u.last_sign_in_at);
       return `<div class="pperson${!u.is_owner&&!u.invited?' out':''}"><span class="pem">${esc(u.email||'(no email)')}</span>
-        <span class="pst">${st}</span></div>`;}).join('')}</div>`;
+        <span class="pst">${st}</span>${u.is_owner||!u.invited?'':on.map(a=>`<label class="tgl">
+          <span class="tname">${esc(a.name)}</span>
+          <input type="checkbox" data-pp="${esc(u.user_id)}" data-papp="${esc(a.code)}" data-an="${esc(a.name)}"
+            data-em="${esc(u.email||'them')}" aria-label="${esc(a.name)} for ${esc(u.email||'this person')}" ${mine[a.code]?'checked':''}>
+          <span class="track" aria-hidden="true"><span class="knob"></span></span></label>`).join('')}</div>`;}).join('')}</div>`;
+  document.querySelectorAll('#peoplebox [data-pp]').forEach(c=>c.onchange=async()=>{
+    const want=c.checked; c.disabled=true;
+    const {error}=await db.rpc('core_set_access',{p_user:c.dataset.pp,p_app:c.dataset.papp,p_enabled:want});
+    c.disabled=false;
+    if(error){ c.checked=!want; toast('Could not change that: '+error.message,true); return; }
+    toast(c.dataset.an+(want?' is on for ':' is off for ')+c.dataset.em+'.');
+  });
   document.querySelectorAll('#peoplebox [data-app]').forEach(c=>c.onchange=async()=>{
     const want=c.checked; c.disabled=true;
     const {error}=await db.rpc('core_set_app_open',{p_app:c.dataset.app,p_open:want});
     c.disabled=false;
     if(error){ c.checked=!want; toast('Could not change that: '+error.message,true); return; }
-    toast(c.dataset.an+(want?' is on for everyone you invited.':' is off. Only you can open it.'));
-    const n=document.querySelectorAll('#peoplebox [data-app]:checked').length;
-    $('vpeople').textContent=n+' of '+apps.length+' on';
+    toast(c.dataset.an+(want?' is on for the people you turn on.':' is off. Only you can open it.'));
+    loadPeople();                         // show or hide that app's switch for each person
   });
   const go=async()=>{
     const em=$('pp-em').value.trim();
@@ -5423,7 +5478,7 @@ function paintPeople(apps,list){
     if(inv.error){ let m=inv.error.message;
       try{ const j=await inv.error.context.json(); if(j&&j.error) m=j.error; }catch(_){}
       toast(m,true); return; }
-    toast(inv.data&&inv.data.invited===false ? em+' already has an account.' : 'Invite sent to '+em+'.');
+    toast(inv.data&&inv.data.invited===false ? em+' already has an account.' : 'Invite sent to '+em+'. Turn on their apps below when you are ready.');
     loadPeople();
   };
   $('pp-go').onclick=go;
