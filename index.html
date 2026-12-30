@@ -1163,7 +1163,7 @@ window.addEventListener('unhandledrejection',function(e){
 const SB_URL='https://uqkycimmzuooavqpkzho.supabase.co';
 const SB_KEY='sb_publishable_qhoLJb5qPeJuD41IHe5RPQ_vJ41Vblz';
 const VAPID='BOP8m5f6aJiEeWlwMvSXptNrSrbUIIXTg4xolJKexdZUHinS8Zv7Ye-SJRTSTBaMY2e9kvB7fzi3SCqrn09KE4k';
-const BUILD='v84 \u00b7 feedback button';
+const BUILD='v85 \u00b7 everyone waits for your OK';
 // Clear out any service worker left over from earlier builds. Runs once,
 // guarded, and nothing registers one again — two of these fighting each
 // other on every load is what made the page blink.
@@ -1630,7 +1630,7 @@ function tidyUrl(){ try{history.replaceState({},'',HOME);}catch(e){} }
 async function start(){
   $('gate').hidden=true;$('boot').hidden=false;$('boot').textContent='Loading your budget…';
   try{
-    // Anyone can make an account; they get in once the owner turns Budget on for them, or once a tab is shared with them
+    // Anyone can make an account; they get in once the owner turns Budget on for them, even if a tab is already shared with them
     const [g,inv]=await Promise.all([db.rpc('bud_gate'),db.rpc('core_has_access',{p_app:'bud'})]);
     if(g.error) throw g.error;
     if(g.data!==true){ await waiting(); return; }
@@ -1660,7 +1660,7 @@ async function start(){
 }
 // Signed in but nothing shared yet: say so plainly, with a way to check again or leave
 async function waiting(){
-  // Invited people wait until the owner turns Budget on for them
+  // Everyone waits until the owner turns Budget on for them
   const w=await db.rpc('core_waiting',{p_app:'bud'});
   if(w.data===true){
     stuck('Your account is ready. Chris needs to turn Budget on for you. Tap Check again after that.','ok');
@@ -5386,8 +5386,8 @@ function liftSheet(){
   sh.scrollTop=top;
 }
 /* ================= PEOPLE AND APPS (owner only) ================= */
-// One toggle per app, and one per invited person for each app that is on. A person gets in
-// only when both are on, so a new invite waits until the owner turns them on here.
+// One toggle per app, and one per person for each app that is on. A person gets in only
+// when both are on, so an invite or a sign-up waits until the owner turns them on here.
 // The database refuses every change unless the caller is the owner, so hiding
 // this panel from everyone else is a courtesy, not the lock.
 let isOwner=false, peopleApps=null;
@@ -5410,12 +5410,12 @@ $('fbkok').onclick=async()=>{
   }catch(e){ console.error(e); $('fbke').textContent='Not sent. Your note is still here, so try again.'; }
   b.disabled=false;
 };
-// True when the owner has shared something with an invited person who is still waiting
+// True when the owner has shared something with a person who is still waiting
 async function needsOk(em){
   const {data,error}=await db.rpc('core_list_users');
   if(error) return false;               // not the owner: nothing to turn on
   const u=(data||[]).find(x=>(x.email||'').toLowerCase()===em.toLowerCase());
-  return !!u && u.invited && !u.is_owner && !(u.access||{}).bud;
+  return !!u && !u.is_owner && !(u.access||{}).bud;
 }
 async function loadPeople(){
   const box=$('peoplebox');
@@ -5437,19 +5437,19 @@ function paintPeople(apps,list){
         <span class="tname">${esc(a.name)}</span>
         <input type="checkbox" data-app="${esc(a.code)}" data-an="${esc(a.name)}" ${a.open_to_invited?'checked':''}>
         <span class="track" aria-hidden="true"><span class="knob"></span></span></label>`).join('')}</div>
-    <p class="hint" style="margin:8px 0 12px">Someone you invite can open an app only after you turn it on for them below.
-      A switch up here that is off closes that app to everyone you invited.</p>
+    <p class="hint" style="margin:8px 0 12px">A person can open an app only after you turn it on for them below.
+      A switch up here that is off closes that app to everyone but you.</p>
     <div class="pinv"><input id="pp-em" type="email" inputmode="email" autocomplete="off"
         placeholder="name@example.com" aria-label="Email to invite">
       <button id="pp-go" class="mini">Invite</button></div>
     <div class="plist">${list.map(u=>{
       const mine=u.access||{}, on=apps.filter(a=>a.open_to_invited);
       const st=u.is_owner?'Owner'
-        : !u.invited ? 'Made their own account \u00b7 only what is shared with them or started by them'
+        : !u.invited ? 'Made their own account'+(u.last_sign_in_at?' \u00b7 last signed in '+when(u.last_sign_in_at):'')
         : !u.last_sign_in_at ? 'Invited \u00b7 has not signed in yet'
         : 'Invited \u00b7 last signed in '+when(u.last_sign_in_at);
-      return `<div class="pperson${!u.is_owner&&!u.invited?' out':''}"><span class="pem">${esc(u.email||'(no email)')}</span>
-        <span class="pst">${st}</span>${u.is_owner||!u.invited?'':on.map(a=>`<label class="tgl">
+      return `<div class="pperson"><span class="pem">${esc(u.email||'(no email)')}</span>
+        <span class="pst">${st}</span>${u.is_owner?'':on.map(a=>`<label class="tgl">
           <span class="tname">${esc(a.name)}</span>
           <input type="checkbox" data-pp="${esc(u.user_id)}" data-papp="${esc(a.code)}" data-an="${esc(a.name)}"
             data-em="${esc(u.email||'them')}" aria-label="${esc(a.name)} for ${esc(u.email||'this person')}" ${mine[a.code]?'checked':''}>
@@ -5478,7 +5478,7 @@ function paintPeople(apps,list){
     if(inv.error){ let m=inv.error.message;
       try{ const j=await inv.error.context.json(); if(j&&j.error) m=j.error; }catch(_){}
       toast(m,true); return; }
-    toast(inv.data&&inv.data.invited===false ? em+' already has an account.' : 'Invite sent to '+em+'. Turn on their apps below when you are ready.');
+    toast(inv.data&&inv.data.invited===false ? em+' already has an account. Turn on their apps below.' : 'Invite sent to '+em+'. Turn on their apps below when you are ready.');
     loadPeople();
   };
   $('pp-go').onclick=go;
