@@ -538,7 +538,7 @@ td.drawer{padding:0;background:rgba(0,0,0,.28)}
 #revbar:empty{display:none}
 .revnote{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
 .revnote .row-flex{margin-left:auto;gap:8px}
-#bkbar:empty,#mrbar:empty{display:none}
+#bkbar:empty,#mrbar:empty,#bnbar:empty{display:none}
 .bkitem{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:9px 0;border-top:1px solid var(--rule2);font-size:13px}
 .bkitem .row-flex{margin-left:auto;gap:6px;flex-wrap:wrap}
 .bkpaid{color:var(--green)}
@@ -1088,7 +1088,7 @@ window.addEventListener('unhandledrejection',function(e){
  </div>
 </aside>
 <main class="wrap">
- <div id="revbar" class="noprint"></div><div id="bkbar" class="noprint"></div><div id="mrbar" class="noprint"></div><div id="msg"></div><div id="navtiles"></div><div class="tiles" id="tiles"></div>
+ <div id="revbar" class="noprint"></div><div id="bkbar" class="noprint"></div><div id="mrbar" class="noprint"></div><div id="bnbar" class="noprint"></div><div id="msg"></div><div id="navtiles"></div><div class="tiles" id="tiles"></div>
  <div class="panel"><div class="ptop"><h2 id="ptitle">Bills</h2><span class="spacer"></span>
    <button id="addb" class="mini noprint">+ Add bill</button>
    <button id="fbtn" class="mini noprint" aria-haspopup="dialog">Filter &amp; sort<span id="fcount"></span></button></div>
@@ -1150,7 +1150,7 @@ window.addEventListener('unhandledrejection',function(e){
 const SB_URL='https://uqkycimmzuooavqpkzho.supabase.co';
 const SB_KEY='sb_publishable_qhoLJb5qPeJuD41IHe5RPQ_vJ41Vblz';
 const VAPID='BOP8m5f6aJiEeWlwMvSXptNrSrbUIIXTg4xolJKexdZUHinS8Zv7Ye-SJRTSTBaMY2e9kvB7fzi3SCqrn09KE4k';
-const BUILD='v80 \u00b7 monthly bank review + vendor pop-outs';
+const BUILD='v82 \u00b7 buy now pay later check + fixes';
 // Clear out any service worker left over from earlier builds. Runs once,
 // guarded, and nothing registers one again — two of these fighting each
 // other on every load is what made the page blink.
@@ -1212,7 +1212,7 @@ const $=id=>document.getElementById(id);
 // the clipboard is missing on plain http and in some embedded browsers
 const copyText=t=>{
   try{ if(navigator.clipboard&&navigator.clipboard.writeText)
-    return copyText(t); }catch(e){}
+    return navigator.clipboard.writeText(t); }catch(e){}
   return Promise.reject(new Error('no clipboard'));
 };
 const on=(id,fn)=>{const el=$(id); if(el) el.onclick=fn;};
@@ -1634,6 +1634,7 @@ async function start(){
     if(!S.profiles.some(p=>p.id===S.pid)) S.pid=S.profiles[0].id;
     await loadProfile();
     await bankLoad(); bankLive();
+    try{ if(SEEN===null) await loadSeen(); await bnplRefresh(); }catch(e){ console.warn('bnpl',e); }
     applyView();
     $('boot').hidden=true;$('app').hidden=false;
     $('who').textContent=user.email;
@@ -1799,6 +1800,18 @@ function planHits(p,m){
   let k=0;
   while(d<=last){ if(d>=first) k++; d=new Date(d.getFullYear(),d.getMonth(),d.getDate()+step); }
   return k;
+}
+// Every date a plan with a next date falls on in month m, counted from that next date (i=0).
+// Short months use their last day, so the 31st lands on Feb 28.
+function planDates(p,m){
+  const n=Math.max(1,+p.every_n||1), step=p.every_unit==='week'?7*n:p.every_unit==='day'?n:0;
+  const a=new Date(p.next_due+'T00:00:00'), out=[];
+  const first=new Date(m.getFullYear(),m.getMonth(),1), last=new Date(m.getFullYear(),m.getMonth()+1,0);
+  const at=i=>{ if(step) return new Date(a.getFullYear(),a.getMonth(),a.getDate()+i*step);
+    const x=new Date(a.getFullYear(),a.getMonth()+i*n,1); x.setDate(Math.min(a.getDate(),lastDay(x))); return x; };
+  let i=0; while(at(i)>first) i--;
+  for(;at(i)<=last;i++) if(at(i)>=first) out.push({i,when:at(i)});
+  return out;
 }
 const planCost=(p,m)=>+p.amount*planHits(p,m);
 // what the parent row should say about the plans underneath it
@@ -2163,6 +2176,7 @@ function drawerHTML(x,m){
        act?' \u00b7 arrangement':''}</div></div>
      <button data-a="close" class="shx" aria-label="Close">&times;</button></div>
    <label class="apchk noprint"><input type="checkbox" data-ap="${b.id}" ${b.autopay?'checked':''}> Autopay is set up</label>
+   ${b.category==='BNPL'&&bankOn()?'<div class="dlyrow noprint"><button class="mini" data-bn="open">Update plans from bank</button><span class="hint">payments left, new ones, paid off</span></div>':''}
    ${arrInSpan(b,p)?'':(()=>{ const dl=delayOf(b,p), np=nextPayday();
      return dl
       ? `<div class="dlyrow noprint">Delayed to <b>${esc(mmdd(new Date(dl.delay_to+'T00:00:00')))}</b>
@@ -3156,6 +3170,7 @@ function comingUp(){
     .filter((m,i,a)=>a.findIndex(x=>mk(x)===mk(m))===i);
   const vis=S.tabs.filter(a=>!hidden(a.code)&&a.kind!=='care');
 
+  const leftOn={};   // payments still to list for each plan, so none is listed past its last one
   vis.forEach(A=>{
     months.forEach(m=>{
       monthly(A.code).forEach(b=>{
@@ -3175,10 +3190,23 @@ function comingUp(){
         if(pl&&pl.length){
           // a BNPL row is paid plan by plan, so list the plans
           pl.forEach(z=>{
+            if(z.kind!=='dated'&&z.next_due){
+              // one row for each real date; payments made in a month count against its earliest dates
+              if(!(z.id in leftOn)) leftOn[z.id]=z.total_count?Math.max(0,z.total_count-(S.planPays[z.id]||[]).length):Infinity;
+              const made=planPaysIn(z,per(m)).length;
+              planDates(z,m).forEach((d,k)=>{
+                const paid=k<made;
+                if(!paid&&(d.i<0||leftOn[z.id]--<=0)) return;
+                if(d.when<today||d.when>end) return;
+                if(paid&&!doneToo) return;
+                out.push({key:'plan:'+z.id+':'+per(m)+(k?':'+k:''), kind:'plan', bill:b, plan:z, tab:A,
+                  when:d.when, amount:+z.amount, period:per(m), paid,
+                  name:b.name.replace(/ \(.*/,'')+' \u2014 '+z.name});
+              });
+              return;
+            }
             const hits=planHits(z,m); if(!hits) return;
-            const when = z.kind==='dated' && z.due_date ? new Date(z.due_date+'T00:00:00')
-              : z.next_due ? new Date(z.next_due+'T00:00:00')
-              : dueDate(b,m);
+            const when = z.kind==='dated' && z.due_date ? new Date(z.due_date+'T00:00:00') : dueDate(b,m);
             if(when<today||when>end) return;
             const paid=planPaysIn(z,per(m)).length>=hits;
             if(paid&&!doneToo) return;
@@ -3376,7 +3404,7 @@ function renderNext(){
           ? `<tr class="drawerrow"><td colspan="10" class="drawer">${drawerHTML({b:x.bill,when:x.when},monthOf(x.period))}</td></tr>`:'');
     }
     if(x.kind==='plan'){
-      const paid=planPaysIn(x.plan,x.period).length>=planHits(x.plan,monthOf(x.period));
+      const paid=x.paid;
       return `<tr class="${paid?'paid':x.late?'late':'due'}" data-row="${x.bill.id}" data-rowkey="${esc(x.key)}">
         <td class="c tick noprint"><input type="checkbox" class="nxchk" data-k="${esc(x.key)}"
           ${paid?'checked':''} aria-label="Mark ${esc(x.name)} paid"></td>
@@ -3920,6 +3948,151 @@ document.addEventListener('click',e=>{
     toast(f.name+' added to '+acctOf(tab).name+' at '+money(f.amount)+', due day '+f.day+'.');
   });
 },true);
+
+/* ======================= BUY NOW, PAY LATER CHECK ======================= */
+// Affirm and Klarna charges from the bank, matched to the plans under their bills by amount.
+// A charge amount with no plan = "not on your list": add it (you say how many payments are left)
+// or say it is not a plan. Every open plan can be set to its real number left, or closed as paid off.
+const BNPL={affirm:{label:'Affirm',bill:/affirm/i}, klarna:{label:'Klarna',bill:/klarna/i}};
+let bnplOpen=false, bnplPlans=[], bnplBills={}, bnplNew=[];
+const bnplOf=t=>{ const s=((t.merchant||'')+' '+t.name).toLowerCase();
+  return s.includes('affirm')?'affirm':s.includes('klarna')?'klarna':null; };
+function bnplStore(t,prov){
+  if(prov==='klarna'){
+    const m=/klarna\s*\*\s*([a-z0-9&' -]+?)\s+(?:\d{4}|[A-Z]{2}\s)/i.exec(t.name)||/klarna\s*\*\s*([a-z0-9&' -]+)/i.exec(t.name);
+    const s=(m&&m[1]||'').trim(); if(s&&!/^klarna/i.test(s)) return s.replace(/\b\w/g,c=>c.toUpperCase()).replace(/\s+[A-Z]$/,'');
+    if(t.merchant&&!/klarna/i.test(t.merchant)) return t.merchant;
+    return '';
+  }
+  return '';
+}
+async function bnplLoad(){
+  const {data:bills}=await db.from('bud_bills').select('*').eq('profile_id',S.pid).eq('category','BNPL');
+  bnplBills={};
+  (bills||[]).forEach(b=>{ for(const k in BNPL) if(BNPL[k].bill.test(b.name)&&(!bnplBills[k]||bnplBills[k].archived)) bnplBills[k]=b; });
+  const ids=Object.values(bnplBills).map(b=>b.id);
+  const {data:pl}=ids.length? await db.from('bud_plans').select('*').in('bill_id',ids) : {data:[]};
+  bnplPlans=pl||[];
+}
+// group charges that no plan explains (same provider + same amount = one purchase)
+function bnplFind(){
+  if(!bankOn()) return [];
+  const off=new Set(S.bank.accounts.filter(a=>a.hidden).map(a=>a.id));
+  const since=bkDay(75), groups={};
+  for(const t of S.bank.txns){
+    const prov=bnplOf(t); if(!prov||off.has(t.account_id)||!(+t.amount>0)||t.txn_date<since) continue;
+    const bill=bnplBills[prov];
+    const known=bnplPlans.some(p=>bill&&p.bill_id===bill.id&&Math.abs(+p.amount - +t.amount)<0.01);
+    if(known) continue;
+    const key=prov+':'+(+t.amount).toFixed(2);
+    if(stepSeen('bnpl-ignore:'+key)) continue;
+    (groups[key]=groups[key]||[]).push(t);
+  }
+  return Object.entries(groups).map(([key,ts])=>{
+    ts.sort((a,b)=>a.txn_date.localeCompare(b.txn_date));
+    const prov=key.split(':')[0], last=ts[ts.length-1];
+    const gaps=ts.slice(1).map((t,i)=>(bkDate(t.txn_date)-bkDate(ts[i].txn_date))/864e5);
+    // Klarna pay-in-4 runs every 2 weeks; Affirm is usually monthly. The person can switch it.
+    const weekly2=gaps.length ? gaps.every(g=>g>=10&&g<=25) : prov==='klarna';
+    return {key, prov, ts, amount:+last.amount, last:last.txn_date, store:ts.map(t=>bnplStore(t,prov)).find(Boolean)||'',
+      every:weekly2?'2 weeks':'month'};
+  }).filter(g=>bkDate(g.last)>=bkDate(bkDay(45)))      // still being paid recently
+    .sort((a,b)=>a.prov.localeCompare(b.prov)||b.last.localeCompare(a.last));
+}
+function bnplCount(){ try{ return bnplFind().length; }catch(_){ return 0; } }
+async function bnplShow(){ await bnplLoad(); bnplNew=bnplFind(); bnplOpen=true; render(); }
+function paintBnpl(){
+  const w=$('sheetwrap'), sh=$('sheet');
+  const open=bnplPlans.filter(p=>!p.done);
+  const plRow=p=>{ const m2=(bnplPays[p.id]||0), left=p.total_count?Math.max(0,p.total_count-m2):(p.left_count??'');
+    return `<div class="bkitem"><div><b>${esc(p.name)}</b> <span class="hint">${money(p.amount)}
+        ${p.every_unit==='week'?'every '+(p.every_n||1)+' weeks':'a month'} \u00b7 ${m2}${p.total_count?' of '+p.total_count:''} paid</span></div>
+      <div class="row-flex"><label class="hint">Payments left <input type="number" min="0" max="120" data-bnl="${p.id}" value="${left}" style="width:64px"></label>
+        <button class="mini" data-bn="save" data-id="${p.id}">Save</button>
+        <button class="mini" data-bn="off" data-id="${p.id}">Paid off</button></div></div>`; };
+  const newRow=(g,i)=>`<div class="bkitem"><div><span class="tag split">${esc(BNPL[g.prov].label)}</span>
+        <b>${money(g.amount)}</b> <span class="hint">paid ${g.ts.length}\u00d7 \u00b7 last ${esc(mmdd(bkDate(g.last)))} \u00b7 looks like every ${g.every}</span></div>
+      <div class="row-flex"><input data-bnn="${i}" value="${esc(g.store)}" placeholder="Store" style="width:120px">
+        <select data-bne="${i}" aria-label="How often"><option value="month"${g.every==='month'?' selected':''}>monthly</option>
+          <option value="2 weeks"${g.every==='2 weeks'?' selected':''}>every 2 weeks</option></select>
+        <label class="hint">Payments left <input type="number" min="0" max="120" data-bnc="${i}" placeholder="?" style="width:58px"></label>
+        <button class="mini" data-bn="add" data-i="${i}">Add plan</button>
+        <button class="mini" data-bn="no" data-i="${i}">Not a plan</button></div></div>`;
+  sh.innerHTML=`<div class="dr"><div class="shd"><div><div class="shn">Buy now, pay later</div>
+      <div class="shm">Affirm and Klarna, checked against your bank</div></div>
+      <button class="shx" data-bn="close" aria-label="Close">&times;</button></div>
+    <div class="shsec">Not on your list${bnplNew.length?' \u2014 '+bnplNew.length:''}</div>
+    ${bnplNew.length?bnplNew.map(newRow).join(''):'<p class="hint">Every recent Affirm and Klarna charge matches a plan.</p>'}
+    ${Object.keys(BNPL).map(k=>{ const b=bnplBills[k]; const ps=open.filter(p=>b&&p.bill_id===b.id);
+      return ps.length?`<div class="shsec">${esc(BNPL[k].label)} plans \u2014 ${ps.length}</div>${ps.map(plRow).join('')}`:''; }).join('')}
+    <p class="hint" style="margin-top:10px">Payments left = what you still owe after today. Paid off closes the plan.</p></div>`;
+  w.hidden=false; document.body.classList.add('sheeton');
+}
+let bnplPays={};
+async function bnplRefresh(){
+  await bnplLoad();
+  const ids=bnplPlans.map(p=>p.id);
+  const {data}=ids.length? await db.from('bud_plan_payments').select('plan_id').in('plan_id',ids) : {data:[]};
+  bnplPays={}; (data||[]).forEach(r=>bnplPays[r.plan_id]=(bnplPays[r.plan_id]||0)+1);
+  bnplNew=bnplFind();
+}
+async function bnplEnsureBill(prov){
+  let b=bnplBills[prov];
+  if(b&&!b.archived) return b;
+  if(b){ const {error}=await db.from('bud_bills').update({archived:false,amount:0}).eq('id',b.id); if(error) throw error; return b; }
+  const {data,error}=await db.from('bud_bills').insert({profile_id:S.pid,tab_code:'p',name:BNPL[prov].label+' (BNPL)',
+    category:'BNPL',amount:0,due_day:null}).select().single();
+  if(error) throw error; return data;
+}
+document.addEventListener('click',e=>{
+  const k=e.target.closest('[data-bn]'); if(!k) return;
+  e.preventDefault(); e.stopPropagation();
+  const a=k.dataset.bn;
+  if(a==='open') return go(async()=>{ drawer=null; drawerKey=null; editing=null; await bnplRefresh(); bnplOpen=true; });
+  if(a==='close'){ bnplOpen=false; return closeSheet(); }
+  const num=sel=>{ const el=document.querySelector(sel); const v=el?el.value.trim():''; return v===''?null:Math.max(0,Math.min(120,Math.round(+v))); };
+  if(a==='save'||a==='off'){
+    const p=bnplPlans.find(z=>z.id===k.dataset.id); if(!p) return;
+    const left= a==='off'?0:num(`[data-bnl="${p.id}"]`);
+    if(left===null) return toast('Type how many payments are left.',true);
+    const m2=bnplPays[p.id]||0;
+    return go(async()=>{
+      const {error}=await db.from('bud_plans').update({total_count:m2+left,left_count:left,done:left===0}).eq('id',p.id);
+      if(error) throw error; await bnplRefresh();
+      toast(left===0? p.name+' closed as paid off.' : p.name+': '+left+' payment'+(left>1?'s':'')+' left.'); });
+  }
+  const g=bnplNew[+k.dataset.i]; if(!g) return;
+  if(a==='no'){ markSeen(['bnpl-ignore:'+g.key]); bnplNew=bnplFind(); return paintBnpl(); }
+  if(a==='add'){
+    const left=num(`[data-bnc="${k.dataset.i}"]`);
+    if(left===null) return toast('Type how many payments are left (0 if it is paid off).',true);
+    const name=((document.querySelector(`[data-bnn="${k.dataset.i}"]`)||{}).value||'').trim()||BNPL[g.prov].label+' purchase';
+    return go(async()=>{
+      const b=await bnplEnsureBill(g.prov);
+      const ev=(document.querySelector(`[data-bne="${k.dataset.i}"]`)||{}).value||g.every;
+      const lastD=bkDate(g.last), two=ev==='2 weeks';
+      const nd=two?new Date(lastD.getFullYear(),lastD.getMonth(),lastD.getDate()+14):new Date(lastD.getFullYear(),lastD.getMonth()+1,lastD.getDate());
+      const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+      const {data:pl,error}=await db.from('bud_plans').insert({profile_id:S.pid,bill_id:b.id,name,amount:g.amount,
+        due_day:lastD.getDate(),kind:'repeats',cadence:'monthly',every_n:two?2:1,every_unit:two?'week':'month',
+        next_due:left?iso(nd):null,total_count:g.ts.length+left,left_count:left,done:left===0}).select().single();
+      if(error) throw error;
+      const {error:e2}=await db.from('bud_plan_payments').insert(g.ts.map(t=>({profile_id:S.pid,bill_id:b.id,plan_id:pl.id,
+        paid_on:t.txn_date,amount:+t.amount})));
+      if(e2) throw e2;
+      await bnplRefresh();
+      toast(name+' added under '+BNPL[g.prov].label+(left?' \u2014 '+left+' left.':' as paid off.'));
+    });
+  }
+},true);
+function bnplBar(){
+  const el=$('bnbar'); if(!el) return;
+  if(!bankOn()||bnplOpen){ el.innerHTML=''; return; }
+  bnplNew=bnplFind(); const n=bnplNew.length;
+  el.innerHTML= n ? `<div class="note revnote"><div><b>Buy now, pay later \u2014 ${n} charge${n>1?'s':''} not on your list</b><br>
+      <span class="hint">Affirm and Klarna payments from your bank with no plan in Budget.</span></div>
+      <div class="row-flex"><button class="pay" data-bn="open">Update plans</button></div></div>` : '';
+}
 
 /* ======================= VENDOR DIRECTORY ======================= */
 const VKEY='_vendors';                 // vendor secrets get their own vault key
@@ -5167,7 +5340,7 @@ function render(){
   else if(acctOf(acct).kind==='care'){ renderCare(); careLoad().then(()=>{ if(acctOf(acct).kind==='care') renderCare(); }); }
   else renderAccount();
   $('navtiles').innerHTML = acct==='sum' ? '' : paydayTiles();
-  revBar(); bankBar(); monthBar();
+  revBar(); bankBar(); monthBar(); bnplBar();
   wireTiles();
   liftSheet();
   wireGrips();
@@ -5184,7 +5357,7 @@ function liftSheet(){
   const w=$('sheetwrap'), sh=$('sheet'), r=document.querySelector('tr.drawerrow');
   const top=sh.scrollTop;
   sh.innerHTML='';
-  if(!r){ w.hidden=true; document.body.classList.remove('sheeton'); return; }
+  if(!r){ if(bnplOpen) return paintBnpl(); w.hidden=true; document.body.classList.remove('sheeton'); return; }
   const td=r.querySelector('td');
   while(td.firstChild) sh.appendChild(td.firstChild);
   r.remove();
@@ -5585,7 +5758,7 @@ on('baseopen',()=>revOpen());
 on('touropen',()=>startTour());
 on('instopen',()=>startTour('install'));
 function closeSheet(){
-  vendOpen=null; vendAdd=false;
+  vendOpen=null; vendAdd=false; bnplOpen=false;
   drawer=null; drawerKey=null; drawerM=null; editing=null; moving=null;
   dpanel=null; credOpen=null; pasteFor=null; render();
 }
