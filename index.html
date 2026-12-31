@@ -834,6 +834,7 @@ html[data-theme="light"] tbody tr:hover td{background:rgba(27,36,48,.03)}
  #tbl td.name .cat{display:block;font-size:11.5px;margin-top:2px}
  #tbl tbody tr.bkt{grid-template-columns:minmax(0,1fr) auto}
  #tbl tbody tr.bkt>td{display:none}
+ #tbl tbody tr.bkmore{display:block;border:0;background:none;padding:0;text-align:center}
  #tbl tbody tr.bkt>td.name{display:block;grid-column:1;grid-row:1}
  #tbl tbody tr.bkt>td.r.num{display:block;grid-column:2;grid-row:1;align-self:center;font-size:14px;color:var(--ink)}
  .bkph{display:inline}
@@ -1163,7 +1164,7 @@ window.addEventListener('unhandledrejection',function(e){
 const SB_URL='https://uqkycimmzuooavqpkzho.supabase.co';
 const SB_KEY='sb_publishable_qhoLJb5qPeJuD41IHe5RPQ_vJ41Vblz';
 const VAPID='BOP8m5f6aJiEeWlwMvSXptNrSrbUIIXTg4xolJKexdZUHinS8Zv7Ye-SJRTSTBaMY2e9kvB7fzi3SCqrn09KE4k';
-const BUILD='v85 \u00b7 everyone waits for your OK';
+const BUILD='v86 \u00b7 bank check remembers, activity by account';
 // Clear out any service worker left over from earlier builds. Runs once,
 // guarded, and nothing registers one again — two of these fighting each
 // other on every load is what made the page blink.
@@ -3669,6 +3670,9 @@ const BK_STOP=new Set(['the','and','bill','bills','payment','pymt','pay','monthl
   'online','bank','web','ach','debit','purchase','autopay','auto']);
 const bkWords=s=>String(s||'').toLowerCase().replace(/[&']/g,'').replace(/[^a-z0-9 ]/g,' ').split(/\s+/)
   .filter(w=>w.length>=3&&!BK_STOP.has(w));
+// Card charges end with a 4-digit store code and the town: "SHOP 5411 OPELIKA AL 36801". Drop that part,
+// or every purchase in town looks like a bill with the town in its name.
+const bkNoTown=s=>String(s||'').replace(/\s\d{4}(\s.*)?$/,'');
 function bankMatch(b,p){
   const off=new Set(S.bank.accounts.filter(a=>a.hidden).map(a=>a.id));
   const T=S.bank.txns.filter(t=>!off.has(t.account_id)); if(!T.length) return null;
@@ -3680,14 +3684,13 @@ function bankMatch(b,p){
   const keys=new Set(bkWords(b.name).concat(bkWords((vendorOf(b)||{}).name)));
   let best=null, bd=99, part=null, pd=99;
   for(const t of T){
-    if(!(+t.amount>0)||t.match_status==='confirmed') continue;
-    if(t.match_status==='dismissed'&&t.match_bill_id===b.id) continue;
+    if(!(+t.amount>0)||t.match_status) continue;   // answered once, for any bill: never asked again
     if(sp&&sp.some(x=>x.paid&&Math.abs(+x.amount - +t.amount)<0.01)) continue;   // that part is already recorded
     const days=(bkDate(t.txn_date)-due)/864e5, d=Math.abs(days);
     // up to 10 days either side; a bill already past due also takes anything paid since
     if(d>10 && !(late && days>0)) continue;
     const diff=Math.abs(+t.amount-want);
-    const named=bkWords((t.merchant||'')+' '+t.name).some(w=>keys.has(w));
+    const named=bkWords((t.merchant||'')+' '+bkNoTown(t.name)).some(w=>keys.has(w));
     if((named ? diff<=Math.max(1,want*0.05) : (diff<0.01&&d<=5)) && d<bd){ best=t; bd=d; }
     else if(named && +t.amount>=1 && +t.amount<want-Math.max(1,want*0.05) && d<pd){ part=t; pd=d; }
   }
@@ -3703,7 +3706,7 @@ function bankHint(b,p){
     +`Bank paid ${at}${mt.kind==='part'?' of '+money(mt.want):''} \u2014`
     +`<button class="mini" data-bkr="open" data-b="${b.id}" data-p="${p}">Check</button></div>`;
 }
-// Yes = record the bill paid with the bank's amount and date. No = never suggest that charge for that bill again.
+// Yes = record the bill paid with the bank's amount and date. No = never ask about that charge again.
 document.addEventListener('click',e=>{
   const k=e.target.closest('[data-bm],[data-bk]'); if(!k) return;
   e.preventDefault(); e.stopPropagation();
@@ -3714,6 +3717,8 @@ document.addEventListener('click',e=>{
     if(a==='sync') return bankSync();
     if(a==='rm') return bankRemove(id);
     if(a==='hidden'){ bankShowHidden=!bankShowHidden; return render(); }
+    if(a==='fold'){ const g='bank:'+id; shut.has(g)?shut.delete(g):shut.add(g); return render(); }
+    if(a==='all'){ bankAll.has(id)?bankAll.delete(id):bankAll.add(id); return render(); }
     if(a==='hide'||a==='show') return go(async()=>{
       const {error}=await db.from('bud_bank_accounts').update({hidden:a==='hide'}).eq('id',id);
       if(error) throw error; await bankLoad(); });
@@ -3735,11 +3740,11 @@ document.addEventListener('click',e=>{
     const {error}=await db.from('bud_bank_txns').update({match_bill_id:b.id,match_status:yes?'confirmed':'dismissed'}).eq('id',t.id);
     if(error) throw error;
     await bankLoad();
-    toast(part? 'Part payment of '+money(t.amount)+' added to '+b.name+'.' : yes? b.name+' marked paid from the bank.' : 'Got it — that charge won’t be suggested for '+b.name+' again.');
+    toast(part? 'Part payment of '+money(t.amount)+' added to '+b.name+'.' : yes? b.name+' marked paid from the bank.' : 'Got it — that charge won’t be asked about again.');
   });
 },true);
 
-let bankAuto=false, bankShowHidden=false;
+let bankAuto=false, bankShowHidden=false, bankAll=new Set();   // bankAll: accounts showing every charge
 
 /* Bank check: after a bank update, each payment that looks like a bill is asked about once.
    Keep it full / split / delay the rest / new amount / not this bill. Nothing changes until a pick. */
@@ -3813,7 +3818,7 @@ document.addEventListener('click',e=>{
     toast({full:b.name+' marked paid in full.', split:'Part payment of '+money(amt)+' added to '+b.name+'.',
       delay:money(amt)+' recorded; the rest of '+b.name+' moved to payday.',
       amount:b.name+' is now '+money(amt)+' a month, and this one is paid.',
-      no:'Got it \u2014 that payment won\u2019t be offered for '+b.name+' again.'}[a]);
+      no:'Got it \u2014 that payment won\u2019t be asked about again.'}[a]);
   });
 },true);
 function renderBank(){
@@ -3845,7 +3850,7 @@ function renderBank(){
      <span><b>${esc(i.institution||'A bank')}</b> ${esc(i.status_note||'needs you to sign in again')}</span>
      <span class="spacer"></span><button class="mini" data-bk="re" data-id="${i.id}">Reconnect</button></div>`).join('');
 
-  const accName=id=>{const a=B.accounts.find(z=>z.id===id); return a?a.name+(a.mask?' ··'+a.mask:''):'';};
+  const accMask=id=>{const a=B.accounts.find(z=>z.id===id); return a?(a.mask?'··'+a.mask:a.name):'';};
   const inst=id=>{const i=B.items.find(z=>z.id===id); return i?i.institution:'';};
   const bal=a=>{const v=a.type==='depository'&&a.available_balance!=null?a.available_balance:a.current_balance;
     return v==null?'—':(a.type==='credit'||a.type==='loan')?`<span style="color:var(--red)">${money(v)}</span>`:money(v);};
@@ -3860,14 +3865,22 @@ function renderBank(){
   let tx=B.txns.filter(t=>!off.has(t.account_id));
   if(q) tx=tx.filter(t=>((t.merchant||'')+' '+t.name+' '+(t.category||'')).toLowerCase().includes(q));
   const billName=id=>{const b=S.bills.find(z=>z.id===id); return b?b.name:'a bill';};
-  const txRows=tx.slice(0,150).map(t=>`<tr class="bkt">
+  const txRow=t=>`<tr class="bkt">
      <td class="name"><span class="bn">${esc(t.merchant||t.name)}</span>
        ${t.pending?' <span class="tag sched">pending</span>':''}
        ${t.match_status==='confirmed'?` <span class="tag paid">paid ${esc(billName(t.match_bill_id))}</span>`:''}
-       <div class="cat"><span class="bkph">${mmdd(bkDate(t.txn_date))} · ${esc(accName(t.account_id))} · </span>${esc([t.category?t.category.replace(/_/g,' ').toLowerCase():'', t.merchant&&t.merchant!==t.name?t.name:''].filter(Boolean).join(' · '))}</div></td>
-     <td class="hidesm">${esc(accName(t.account_id))}</td>
+       <div class="cat"><span class="bkph">${mmdd(bkDate(t.txn_date))} · </span>${esc([t.category?t.category.replace(/_/g,' ').toLowerCase():'', t.merchant&&t.merchant!==t.name?t.name:''].filter(Boolean).join(' · '))}</div></td>
+     <td class="hidesm">${esc(accMask(t.account_id))}</td>
      <td>${mmdd(bkDate(t.txn_date))}</td>
-     <td class="r num">${+t.amount<0?`<span class="bkin">+${money(-t.amount)}</span>`:money(-t.amount)}</td></tr>`).join('');
+     <td class="r num">${+t.amount<0?`<span class="bkin">+${money(-t.amount)}</span>`:money(-t.amount)}</td></tr>`;
+  // one section per account, in the same order as the list above, newest first; tap the bar to fold it
+  const BKN=25;
+  const txGroups=B.accounts.map(a=>{ const L=tx.filter(t=>t.account_id===a.id); if(!L.length) return '';
+    const off=shut.has('bank:'+a.id), all=bankAll.has(a.id);
+    return `<tr class="grp${off?' shut':''}" data-bk="fold" data-id="${a.id}"><td colspan="4"><span class="gname"><span class="chev">\u25BE</span>${esc(a.name)}${a.mask?' \u00b7\u00b7'+esc(a.mask):''}
+      <span class="gcount">${esc([inst(a.item_id),L.length].filter(Boolean).join(' \u00b7 '))}</span></span></td></tr>`
+      + (off?'':(all?L:L.slice(0,BKN)).map(txRow).join('')
+        + (L.length>BKN?`<tr class="noprint bkmore"><td colspan="4"><button class="mini" data-bk="all" data-id="${a.id}">${all?'Show latest '+BKN:'Show all '+L.length}</button></td></tr>`:'')); }).join('');
   const bkGrp=(title,n)=>`<tr class="grp"><td colspan="4"><span class="gname">${title}
      <span class="gcount">${n}</span></span></td></tr>`;
   $('tbl').innerHTML=`
@@ -3876,8 +3889,7 @@ function renderBank(){
    <tbody>${B.items.length
      ? bkGrp('Accounts',B.accounts.filter(a=>!a.hidden).length
          +(nHid?` <button class="bklink noprint" data-bk="hidden">${bankShowHidden?'done':nHid+' hidden \u2014 show'}</button>`:''))+accRows
-       + bkGrp('Activity, last 120 days',tx.length>150?'latest 150 of '+tx.length:tx.length)
-       + (txRows||`<tr><td colspan="4" class="hint" style="padding:18px">${q?'Nothing matches.':'No activity yet — new banks can take a few minutes.'}</td></tr>`)
+       + (txGroups||bkGrp('Activity, last 120 days',0)+`<tr><td colspan="4" class="hint" style="padding:18px">${q?'Nothing matches.':'No activity yet — new banks can take a few minutes.'}</td></tr>`)
      : `<tr><td colspan="4" class="hint" style="padding:20px">No bank linked yet. Use <b>+ Link a bank</b>.</td></tr>`}</tbody>`;
 }
 // Menu → Bank feed
