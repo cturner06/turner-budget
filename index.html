@@ -369,9 +369,9 @@ tr.late .whn{color:var(--red)} tr.due .whn{color:var(--gold)}
 #tbl td.c.hidesm,#tbl th.c.hidesm{text-align:right;font-variant-numeric:tabular-nums}
 
 /* the row menu: a pop-out sheet instead of a drawer that shoves the list down */
-#sheetwrap,#fwrap{position:fixed;inset:0;z-index:66;display:flex;align-items:center;justify-content:center;
+#sheetwrap{position:fixed;inset:0;z-index:66;display:flex;align-items:center;justify-content:center;
   padding:20px;background:rgba(0,0,0,.6);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
-#sheet,#fbox{width:100%;max-width:680px;max-height:86vh;overflow:auto;border-radius:14px;
+#sheet{width:100%;max-width:680px;max-height:86vh;overflow:auto;border-radius:14px;
   background:linear-gradient(170deg,rgba(26,26,29,.98),rgba(10,10,11,.99));
   border:1px solid var(--edge);box-shadow:0 30px 70px rgba(0,0,0,.65)}
 #sheet .dr{border:0;padding:0 18px 18px}
@@ -394,22 +394,16 @@ body.sheeton{overflow:hidden}
 .shgrid button.danger{color:#F0978F;border-color:rgba(224,102,92,.3)}
 .shpick{display:flex;align-items:center;gap:8px;font-size:13.5px;color:var(--ink2);cursor:pointer;margin:0 0 14px}
 #sheet .parts{margin-top:10px}
-#fbox{max-width:460px}
-#fbox .fbody{padding:0 18px 18px}
-#fbox .shd{margin:0 0 14px}
-#fbox .ff{margin-bottom:12px;min-width:0}
-#fbox .ff label{display:block;font-size:12px;color:var(--mute);margin-bottom:5px}
-#fbox .ff input,#fbox .ff select{width:100%;max-width:none;font-size:14px}
-#fbox .ff2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-#fbox .ff:has(>select[hidden]){display:none}
-#fbox .fnrow{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
-#fbox .fnrow select{flex:1 1 100%}
-#fbox .fnrow label.nrow{display:flex!important;flex:1 1 100%;gap:9px;align-items:center;font-size:14px;color:var(--ink2);margin:2px 0 0}
-#fbox .fnrow input[type=checkbox]{width:18px;height:18px;flex:0 0 auto;accent-color:#CFB53B}
-#fbox .fnrow label.nrow{margin:0}
-#fbox .facts{display:flex;gap:8px;align-items:center;margin-top:16px}
-#fbox .facts button{padding:9px 14px}
-#fbox button.pay{background:linear-gradient(180deg,#E0C654,var(--gold));color:#17140A;border-color:transparent;font-weight:600}
+/* filter: a small pop-out by its icon. No dimming, so the list is seen changing behind it */
+#fwrap{position:absolute;z-index:29;width:min(340px,calc(100vw - 24px))}
+#fbox{padding:10px;border-radius:11px;background:#161618;border:1px solid var(--edge);box-shadow:0 18px 44px rgba(0,0,0,.6)}
+#fbox input:not([type=checkbox]),#fbox select{width:100%;min-width:0;max-width:none;height:34px;padding-top:0;padding-bottom:0;font-size:13.5px}
+#fbox select.set,#fbox input.set{border-color:var(--gold);color:var(--gold)}
+#fbox .fgrid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px}
+#fbox .facts{display:flex;gap:6px;align-items:center;margin-top:8px}
+#fbox .facts label{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--ink2);cursor:pointer}
+#fbox .facts input{width:17px;height:17px;accent-color:#CFB53B}
+#fbtn{display:inline-flex;align-items:center;justify-content:center;min-width:34px;height:30px;padding:0 8px}
 /* guided tour: dims the page, rings the thing to look at, explains it */
 #tour{position:fixed;inset:0;z-index:90}
 #tour.nospot{background:rgba(0,0,0,.66)}
@@ -473,9 +467,11 @@ html[data-theme="light"] .tgl .track{background:rgba(0,0,0,.1)}
 #tbl tr.dragging{outline:2px solid var(--gold);outline-offset:-2px;opacity:.92}
 #tbl tr.dragging .grip{cursor:grabbing;color:var(--gold)}
 body.dragsort{user-select:none;-webkit-user-select:none;cursor:grabbing}
-#fcount{color:var(--gold);margin-left:6px;font-family:'IBM Plex Mono',monospace}
+#fcount{color:var(--gold);margin-left:5px;font-size:12px;font-family:'IBM Plex Mono',monospace}
+#fcount:empty{display:none}
 #fbtn.on{border-color:var(--edge);color:var(--gold)}
-html[data-theme="light"] #fbox,html[data-theme="light"] #sheet{background:linear-gradient(170deg,#FFFFFF,#F7F5F0)}
+html[data-theme="light"] #fbox{background:#FFFFFF}
+html[data-theme="light"] #sheet{background:linear-gradient(170deg,#FFFFFF,#F7F5F0)}
 html[data-theme="light"] .shd{background:rgba(255,255,255,.97)}
 .var.up{color:var(--red)}.var.dn{color:var(--green)}
 
@@ -541,6 +537,9 @@ td.drawer{padding:0;background:rgba(0,0,0,.28)}
 .revnote .row-flex{margin-left:auto;gap:8px}
 #bkbar:empty,#mrbar:empty,#bnbar:empty{display:none}
 .bkitem{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:9px 0;border-top:1px solid var(--rule2);font-size:13px}
+.bnhd{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:28px;margin-top:12px}
+#sheet .mini.danger{color:#F0978F;border-color:rgba(224,102,92,.3)}
+html[data-theme="light"] #sheet .mini.danger{color:var(--red)}
 .bkitem .row-flex{margin-left:auto;gap:6px;flex-wrap:wrap}
 .bkpaid{color:var(--green)}
 #revwrap{position:fixed;inset:0;z-index:73;display:flex;align-items:center;justify-content:center;
@@ -801,7 +800,8 @@ html[data-theme="light"] tbody tr:hover td{background:rgba(27,36,48,.03)}
 
  /* the control bar, two per line */
  .ptop{padding:10px 12px;gap:6px}
- .ptop h2{flex:1 1 auto;min-width:0;font-size:14px;margin:0}
+ .ptop h2{flex:1 1 0;min-width:150px;font-size:14px;margin:0}
+ .ptop .spacer{display:none}
  .ptop h2 .hint{display:block;font-size:11.5px;margin-top:2px}
  .ptop select{flex:1 1 calc(50% - 4px);max-width:none;min-width:0}
  .ptop #q{flex:1 1 100%;width:auto}
@@ -880,11 +880,10 @@ html[data-theme="light"] tbody tr:hover td{background:rgba(27,36,48,.03)}
  #tbl tbody tr[data-row] .donechk,#tbl tbody tr[data-row] .nxchk{width:18px;height:18px}
 
  /* the menu sheet comes up from the bottom */
- #sheetwrap,#fwrap{align-items:flex-end;padding:0}
- #fbox .fbody{padding:0 14px 16px}
- #fbox .shd{padding:13px 14px 11px}
- #fbox .ff input,#fbox .ff select{font-size:16px}
- #sheet,#fbox{max-width:none;max-height:88vh;border-radius:16px 16px 0 0;
+ #sheetwrap{align-items:flex-end;padding:0}
+ #fbox input:not([type=checkbox]){font-size:16px}
+ #fbtn{height:34px;min-width:38px}
+ #sheet{max-width:none;max-height:88vh;border-radius:16px 16px 0 0;
    padding-bottom:env(safe-area-inset-bottom,0px)}
  #sheet .dr{padding:0 14px 16px}
  .shd{margin:0 -14px 12px;padding:13px 14px 11px}
@@ -1099,7 +1098,7 @@ window.addEventListener('unhandledrejection',function(e){
  <div id="revbar" class="noprint"></div><div id="bkbar" class="noprint"></div><div id="mrbar" class="noprint"></div><div id="bnbar" class="noprint"></div><div id="msg"></div><div id="navtiles"></div><div class="tiles" id="tiles"></div>
  <div class="panel"><div class="ptop"><h2 id="ptitle">Bills</h2><span class="spacer"></span>
    <button id="addb" class="mini noprint">+ Add bill</button>
-   <button id="fbtn" class="mini noprint" aria-haspopup="dialog">Filter &amp; sort<span id="fcount"></span></button></div>
+   <button id="fbtn" class="mini noprint" aria-haspopup="dialog" aria-expanded="false" aria-label="Filter and sort" title="Filter and sort"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18l-7 8.5V20l-4-2v-4.5z"/></svg><span id="fcount"></span></button></div>
   <div style="overflow-x:auto"><table id="tbl"></table></div></div>
  <div id="sumview" hidden></div>
  <p class="hint" style="margin-top:12px" id="foothint"><b>Last</b> is locked — what cleared, for reference.
@@ -1138,24 +1137,15 @@ window.addEventListener('unhandledrejection',function(e){
   <div class="tbtns"><button id="tskip" class="tlink">Skip tour</button><span class="spacer"></span>
    <button id="tback">Back</button><button id="tnext" class="pay">Next</button></div>
  </div></div>
-<div id="fwrap" class="noprint" hidden><div id="fbox" role="dialog" aria-modal="true" aria-label="Filter and sort">
- <div class="shd"><div><div class="shn">Filter and sort</div>
-   <div class="shm">Changes apply as you go</div></div>
-   <button id="fx" class="shx" aria-label="Close">&times;</button></div>
- <div class="fbody">
-  <div id="fnext"></div>
-  <div class="ff"><label for="q">Search</label>
-   <input id="q" placeholder="Name, category or tab" aria-label="Filter"></div>
-  <div class="ff2">
-   <div class="ff"><label for="gb">Group</label><select id="gb" aria-label="Group by"></select></div>
-   <div class="ff"><label for="sb">Sort</label><select id="sb" aria-label="Sort by"></select></div></div>
-  <div class="ff"><label for="sf">Status</label><select id="sf" aria-label="Status filter">
-    <option value="">All</option><option value="late">Not paid</option><option value="due">Due now</option>
-    <option value="sched">Scheduled</option><option value="paid">Paid</option>
-    <option value="part">Part paid</option><option value="ahead">Paid ahead</option></select></div>
-  <div class="facts"><button id="freset">Reset all</button><button id="prt">Print</button>
-   <span class="spacer"></span><button id="fdone" class="pay">Done</button></div>
- </div></div></div>
+<div id="fwrap" class="noprint" hidden><div id="fbox" role="dialog" aria-label="Filter and sort">
+ <input id="q" placeholder="Search name, category or tab" aria-label="Search">
+ <div class="fgrid">
+  <select id="nx-h" aria-label="How far ahead"></select><select id="sf" aria-label="Status"></select>
+  <select id="ft" aria-label="Tab"></select><select id="fc" aria-label="Category"></select>
+  <select id="gb" aria-label="Group by"></select><select id="sb" aria-label="Sort by"></select></div>
+ <div class="facts"><label id="nx-dl"><input type="checkbox" id="nx-done"> Show paid</label><span class="spacer"></span>
+  <button id="freset" class="mini">Reset</button><button id="prt" class="mini">Print</button></div>
+</div></div>
 <div id="sheetwrap" class="noprint" hidden><div id="sheet" role="dialog" aria-modal="true"></div></div>
 <div id="toast" role="status"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
@@ -1164,7 +1154,7 @@ window.addEventListener('unhandledrejection',function(e){
 const SB_URL='https://uqkycimmzuooavqpkzho.supabase.co';
 const SB_KEY='sb_publishable_qhoLJb5qPeJuD41IHe5RPQ_vJ41Vblz';
 const VAPID='BOP8m5f6aJiEeWlwMvSXptNrSrbUIIXTg4xolJKexdZUHinS8Zv7Ye-SJRTSTBaMY2e9kvB7fzi3SCqrn09KE4k';
-const BUILD='v86 \u00b7 bank check remembers, activity by account';
+const BUILD='v87 \u00b7 pop-out filter, remove pay-later charges';
 // Clear out any service worker left over from earlier builds. Runs once,
 // guarded, and nothing registers one again — two of these fighting each
 // other on every load is what made the page blink.
@@ -1258,13 +1248,13 @@ function applyView(){
   if(v.grp) grp=v.grp;
   if(v.srt) srt=v.srt;
   if(v.horizon!==undefined) horizon=v.horizon;
-  sf=v.sf||'';
+  sf=v.sf||''; if(sf==='paid') shut.add('__paid_open');
   // the month only carries over for the rest of the day; after that, today
   const sameDay = v.at && (Date.now()-v.at) < 14*36e5;
   if(sameDay && typeof v.month==='number')
     cur=new Date(v.year, v.month, 1);
 }
-let grp='none', srt='due', shut=new Set(), shareOpen=false;
+let grp='none', srt='due', shut=new Set(), shareOpen=false, ftab='', fcat='';
 
 const SORTS={
   acct:[['due','Due date'],['mine','My order'],['name','Name A\u2013Z'],['high','Amount, highest first'],
@@ -2423,7 +2413,8 @@ function renderAnnual(){
   const annRows=list.filter(a=>!q||(a.name+' '+acctOf(a.tab_code).name).toLowerCase().includes(q))
     .map(a=>{const rec=getPay(a,Y),
       due=new Date(+Y,a.due_month-1,Math.min(a.due_day||15,lastDay(new Date(+Y,a.due_month-1,1))));
-      return {b:a,when:due,rec,s:rec?'paid':due<TODAY?'late':(due-TODAY)/864e5<=30?'due':'sched'};});
+      return {b:a,when:due,rec,s:rec?'paid':due<TODAY?'late':(due-TODAY)/864e5<=30?'due':'sched'};})
+    .filter(x=>!sf||x.s===sf);
   const annHTML=({b:a,rec,s})=>{
     tb+=+a.amount;tp+=rec?+rec.amount:0;
     const open=drawer===a.id;
@@ -3300,6 +3291,41 @@ const NEXT_GROUPS=[['none','No grouping'],['tab','Tab'],['week','Week'],
                    ['cat','Category'],['status','Status']];
 const NEXT_SORTS=[['due','Due date'],['mine','My order'],['high','Amount, highest first'],
                   ['low','Amount, lowest first'],['name','Name A\u2013Z'],['tab','Tab']];
+// Only the choices each view can really show
+const STATUSES={next:[['','Any status'],['late','Past due'],['due','Due now'],['sched','Coming up'],['paid','Paid']],
+  ann:[['','Any status'],['late','Not paid'],['due','Due in 30 days'],['sched','Later'],['paid','Paid']],
+  acct:[['','Any status'],['late','Not paid'],['due','Due now'],['sched','Scheduled'],['paid','Paid'],['part','Part paid'],['ahead','Paid ahead']]};
+const fView=()=>['next','ann','sum','vend','bank'].includes(acct)?acct:acctOf(acct).kind==='care'?'care':'acct';
+// Fill the pop-out for this view, hide what the view cannot use, and mark what is on
+function paintFilter(){
+  const v=fView(), next=v==='next', list=next||v==='ann'||v==='acct';
+  const fill=(id,opts,val,show,base)=>{ const e=$(id); e.hidden=!show; if(!show) return 0;
+    e.innerHTML=opts.map(([k,t])=>`<option value="${esc(String(k))}"${String(k)===String(val)?' selected':''}>${esc(t)}</option>`).join('');
+    const on=String(val)!==base; e.classList.toggle('set',on); return on?1:0; };
+  let n=0;
+  fill('nx-h',HORIZONS.map(([k,t])=>[k,k==='pay'?'Until payday':t[0].toUpperCase()+t.slice(1)]),horizon,next,'pay');
+  n+=fill('sf',STATUSES[v]||[],sf,list,'');
+  n+=fill('ft',[['','All tabs']].concat(S.tabs.filter(a=>!hidden(a.code)&&a.kind!=='care').map(a=>[a.code,a.name])),ftab,next,'');
+  n+=fill('fc',[['','All categories']].concat([...new Set(S.bills.filter(b=>!b.archived).map(b=>b.category||'Other').concat(fcat||[]))]
+    .sort((a,b)=>a.localeCompare(b)).map(c=>[c,c])),fcat,next,'');
+  n+=fill('gb',(next?NEXT_GROUPS:GROUPS[v]||[]).map(([k,t])=>[k,k==='none'?t:'Group by '+t.toLowerCase()]),grp,list,'none');
+  n+=fill('sb',(next?NEXT_SORTS:SORTS[v]||[]).map(([k,t])=>[k,{high:'Highest first',low:'Lowest first'}[k]||'Sort by '+t.toLowerCase()]),srt,list,'due');
+  const s=$('q'), useQ=list||v==='bank'; s.hidden=!useQ; $('freset').hidden=!useQ;
+  if(s.value.toLowerCase()!==q) s.value=q;
+  s.classList.toggle('set',!!q); if(useQ&&q) n++;
+  $('nx-dl').hidden=!next; $('nx-done').checked=doneToo; if(next&&doneToo) n++;
+  $('fcount').textContent=n||''; $('fbtn').classList.toggle('on',!!n);
+  $('fbtn').setAttribute('aria-label','Filter and sort'+(n?', '+n+' on':''));
+  placeFilter();
+}
+// Under the icon; above it on a phone when there is room, so the list below stays in view
+let fUp=false;
+function placeFilter(){
+  const w=$('fwrap'); if(w.hidden) return;
+  const b=$('fbtn').getBoundingClientRect(); if(!b.width) return fClose();
+  w.style.left=Math.max(12,Math.round(Math.min(b.right,document.documentElement.clientWidth-12)-w.offsetWidth)+scrollX)+'px';
+  w.style.top=Math.round((fUp?b.top-w.offsetHeight-8:b.bottom+8)+scrollY)+'px';
+}
 const weekLabel=d=>{
   const days=Math.round((d-TODAY)/864e5);
   if(days<0) return 'Already past';
@@ -3354,23 +3380,26 @@ function wireTiles(){
 function renderNext(){
   $('sumview').hidden=true; $('tiles').hidden=false;
   document.querySelector('.panel').hidden=false; $('foothint').hidden=true;
-  $('addb').hidden=true; $('gb').hidden=false; $('sb').hidden=false; $('sf').hidden=false;
+  $('addb').hidden=true;
 
-  let rows=comingUp();
+  // picking Paid lists what is paid, whether or not Show paid is ticked
+  const wasDone=doneToo; if(sf==='paid') doneToo=true;
+  let rows; try{ rows=comingUp(); } finally{ doneToo=wasDone; }
+  const allN=rows.length;
+  if(ftab) rows=rows.filter(x=>x.tab.code===ftab);
+  if(fcat) rows=rows.filter(x=>(x.bill.category||'Other')===fcat);
   if(q) rows=rows.filter(x=>(x.name+' '+x.tab.name+' '+(x.bill.category||'')).toLowerCase().includes(q));
   if(sf) rows=rows.filter(x=>nextStatus(x)===sf);
 
-  const total=rows.reduce((s,x)=>s+Math.max(0,x.amount),0);
+  const owing=rows.filter(x=>!x.paid), tot=sf==='paid'?rows:owing;
+  // a paid bill has nothing left to pay, so its total is what was paid
+  const paidAmt=x=>x.kind==='bill'?paidOf(x.bill,x.period)||0:x.kind==='annual'?+(getPay(x.bill,x.period)||{}).amount||0:x.kind==='arrp'?+arrPaidAmt(x.arr)||0:x.amount;
+  const total=sf==='paid'?rows.reduce((s,x)=>s+paidAmt(x),0):owing.reduce((s,x)=>s+Math.max(0,x.amount),0);
   const lateRows=rows.filter(x=>x.late);
   $('tiles').innerHTML='';
   $('tiles').hidden=true;
   $('ptitle').innerHTML='What is coming <span class="hint" style="font-weight:400">'
     +esc(windowLabel())+(lateRows.length?' \u00b7 '+lateRows.length+' already past':'')+'</span>';
-  $('fnext').innerHTML=`<div class="ff"><label for="nx-h">Show</label><div class="fnrow">`
-    +`<select id="nx-h" aria-label="How far ahead">${
-      HORIZONS.map(([n,t])=>`<option value="${n}" ${String(n)===String(horizon)?'selected':''}>${t}</option>`).join('')}</select>`
-    +`<label class="nrow" style="display:inline-flex;padding:0">
-       <input type="checkbox" id="nx-done" ${doneToo?'checked':''}><span>show what is done</span></label></div></div>`;
 
   const groupOf=x=>{
     if(grp==='tab') return x.tab.name;
@@ -3478,7 +3507,7 @@ function renderNext(){
           <span class="gsum">${money(sum)}</span></td></tr>`
       + (off?'':items.map(line).join(''));
   }).join('')
-  + paidSection(sorted.filter(x=>x.paid), x=>x.amount, line, 10);
+  + paidSection(sorted.filter(x=>x.paid), paidAmt, line, 10);
 
   $('tbl').innerHTML=`
    <colgroup><col class="c-sel"><col class="c-bill"><col class="c-due"><col class="c-status"><col class="c-money">
@@ -3492,13 +3521,11 @@ function renderNext(){
        aria-label="Select everything shown"></th>
      <th class="c noprint">Edit</th></tr></thead>
    <tbody>${body||`<tr><td colspan="10" class="hint" style="padding:22px">${
-     rows.length?'Nothing matches that filter.'
+     allN?'Nothing matches that filter.'
      :'Nothing due '+windowLabel()+'.'}</td></tr>`}</tbody>
-   <tfoot><tr><td class="noprint"></td><td class="lbl" colspan="3">${rows.length} to pay</td>
+   <tfoot><tr><td class="noprint"></td><td class="lbl" colspan="3">${tot.length} ${sf==='paid'?'paid':'to pay'}</td>
      <td class="r">${money(total)}</td><td class="noprint" colspan="5"></td></tr></tfoot>`;
 
-  $('nx-h').onchange=e=>{horizon=e.target.value==='pay'?'pay':+e.target.value;render();};
-  $('nx-done').onchange=e=>{doneToo=e.target.checked;render();};
   document.querySelectorAll('tr.grp').forEach(r=>r.onclick=e=>{
     if(e.target.closest('button,input')) return;
     const k=r.dataset.g; shut.has(k)?shut.delete(k):shut.add(k); render();});
@@ -3824,7 +3851,7 @@ document.addEventListener('click',e=>{
 function renderBank(){
   $('sumview').hidden=true; $('tiles').hidden=false;
   document.querySelector('.panel').hidden=false; $('foothint').hidden=true;
-  $('gb').hidden=true; $('sb').hidden=true; $('sf').hidden=true; $('addb').hidden=true;
+  $('addb').hidden=true;
   const B=S.bank, cash=bankCash(), due=dueToPayday(), left=cash-due;
   const owedCards=B.accounts.filter(a=>!a.hidden&&a.type==='credit').reduce((t,a)=>t+ +(a.current_balance||0),0);
   const last=B.items.map(i=>i.last_sync).filter(Boolean).sort().pop();
@@ -3985,9 +4012,9 @@ document.addEventListener('click',e=>{
 /* ======================= BUY NOW, PAY LATER CHECK ======================= */
 // Affirm and Klarna charges from the bank, matched to the plans under their bills by amount.
 // A charge amount with no plan = "not on your list": add it (you say how many payments are left)
-// or say it is not a plan. Every open plan can be set to its real number left, or closed as paid off.
+// or remove it, which can be put back. Every open plan can be set to its real number left, or closed as paid off.
 const BNPL={affirm:{label:'Affirm',bill:/affirm/i}, klarna:{label:'Klarna',bill:/klarna/i}};
-let bnplOpen=false, bnplPlans=[], bnplBills={}, bnplNew=[];
+let bnplOpen=false, bnplPlans=[], bnplBills={}, bnplNew=[], bnplGone=[], bnplGoneOpen=false;
 const bnplOf=t=>{ const s=((t.merchant||'')+' '+t.name).toLowerCase();
   return s.includes('affirm')?'affirm':s.includes('klarna')?'klarna':null; };
 function bnplStore(t,prov){
@@ -4008,7 +4035,7 @@ async function bnplLoad(){
   bnplPlans=pl||[];
 }
 // group charges that no plan explains (same provider + same amount = one purchase)
-function bnplFind(){
+function bnplFind(gone=false){   // gone: the removed ones instead
   if(!bankOn()) return [];
   const off=new Set(S.bank.accounts.filter(a=>a.hidden).map(a=>a.id));
   const since=bkDay(75), groups={};
@@ -4018,7 +4045,7 @@ function bnplFind(){
     const known=bnplPlans.some(p=>bill&&p.bill_id===bill.id&&Math.abs(+p.amount - +t.amount)<0.01);
     if(known) continue;
     const key=prov+':'+(+t.amount).toFixed(2);
-    if(stepSeen('bnpl-ignore:'+key)) continue;
+    if(stepSeen('bnpl-ignore:'+key)!==gone) continue;
     (groups[key]=groups[key]||[]).push(t);
   }
   return Object.entries(groups).map(([key,ts])=>{
@@ -4032,10 +4059,20 @@ function bnplFind(){
   }).filter(g=>bkDate(g.last)>=bkDate(bkDay(45)))      // still being paid recently
     .sort((a,b)=>a.prov.localeCompare(b.prov)||b.last.localeCompare(a.last));
 }
+// Remove (or put back) by provider and amount, saved to the account so it holds after a reload and the next bank update
+async function bnplDrop(keys,back){
+  const ks=keys.map(k=>'bnpl-ignore:'+k), uid=user.id;
+  const {error}= back ? await db.from('bud_seen').delete().eq('user_id',uid).in('key',ks)
+    : await db.from('bud_seen').upsert(ks.map(k=>({user_id:uid,key:k})),{onConflict:'user_id,key',ignoreDuplicates:true});
+  if(error) throw error;
+  ks.forEach(k=>{ if(SEEN) back?SEEN.delete(k):SEEN.add(k);
+    try{ back?localStorage.removeItem('tb-seen-'+k):localStorage.setItem('tb-seen-'+k,'1'); }catch(_){} });
+}
 function bnplCount(){ try{ return bnplFind().length; }catch(_){ return 0; } }
 async function bnplShow(){ await bnplLoad(); bnplNew=bnplFind(); bnplOpen=true; render(); }
 function paintBnpl(){
-  const w=$('sheetwrap'), sh=$('sheet');
+  const w=$('sheetwrap'), sh=$('sheet'), top=sh.scrollTop;
+  bnplGone=bnplFind(true);
   const open=bnplPlans.filter(p=>!p.done);
   const plRow=p=>{ const m2=(bnplPays[p.id]||0), left=p.total_count?Math.max(0,p.total_count-m2):(p.left_count??'');
     return `<div class="bkitem"><div><b>${esc(p.name)}</b> <span class="hint">${money(p.amount)}
@@ -4050,18 +4087,23 @@ function paintBnpl(){
           <option value="2 weeks"${g.every==='2 weeks'?' selected':''}>every 2 weeks</option></select>
         <label class="hint">Payments left <input type="number" min="0" max="120" data-bnc="${i}" placeholder="?" style="width:58px"></label>
         <button class="mini" data-bn="add" data-i="${i}">Add plan</button>
-        <button class="mini" data-bn="no" data-i="${i}">Not a plan</button></div></div>`;
+        <button class="mini danger" data-bn="no" data-i="${i}">Remove</button></div></div>`;
+  const goneRow=(g,i)=>`<div class="bkitem"><div><span class="tag split">${esc(BNPL[g.prov].label)}</span>
+        <b>${money(g.amount)}</b> <span class="hint">${g.store?esc(g.store)+' \u00b7 ':''}last ${esc(mmdd(bkDate(g.last)))}</span></div>
+      <div class="row-flex"><button class="mini" data-bn="back" data-i="${i}">Put back</button></div></div>`;
   sh.innerHTML=`<div class="dr"><div class="shd"><div><div class="shn">Buy now, pay later</div>
       <div class="shm">Affirm and Klarna, checked against your bank</div></div>
       <button class="shx" data-bn="close" aria-label="Close">&times;</button></div>
-    <div class="shsec">Not on your list${bnplNew.length?' \u2014 '+bnplNew.length:''}</div>
-    ${bnplNew.length?bnplNew.map(newRow).join(''):'<p class="hint">Every recent Affirm and Klarna charge matches a plan.</p>'}
+    <div class="shsec bnhd">Not on your list${bnplNew.length?' \u2014 '+bnplNew.length:''}${bnplNew.length>1?'<button class="mini danger" data-bn="noall">Remove all</button>':''}</div>
+    ${bnplNew.length?bnplNew.map(newRow).join(''):'<p class="hint">Nothing left to add. Every recent Affirm and Klarna charge is on a plan or removed.</p>'}
+    ${bnplGone.length?`<div class="shsec bnhd">Removed \u2014 ${bnplGone.length}<button class="mini" data-bn="gone" aria-expanded="${bnplGoneOpen}">${bnplGoneOpen?'Hide':'Show'}</button></div>${bnplGoneOpen?bnplGone.map(goneRow).join(''):''}`:''}
     ${Object.keys(BNPL).map(k=>{ const b=bnplBills[k]; const ps=open.filter(p=>b&&p.bill_id===b.id);
       return ps.length?`<div class="shsec">${esc(BNPL[k].label)} plans \u2014 ${ps.length}</div>${ps.map(plRow).join('')}`:''; }).join('')}
-    <p class="hint" style="margin-top:10px">Payments left = what you still owe after today. Paid off closes the plan.</p></div>`;
+    <p class="hint" style="margin-top:10px">Payments left = what you still owe after today. Paid off closes the plan. Remove hides a charge of that amount for good, until you put it back.</p></div>`;
+  sh.scrollTop=top;
   w.hidden=false; document.body.classList.add('sheeton');
 }
-let bnplPays={};
+let bnplPays={}, bnplBusy=false;
 async function bnplRefresh(){
   await bnplLoad();
   const ids=bnplPlans.map(p=>p.id);
@@ -4094,8 +4136,19 @@ document.addEventListener('click',e=>{
       if(error) throw error; await bnplRefresh();
       toast(left===0? p.name+' closed as paid off.' : p.name+': '+left+' payment'+(left>1?'s':'')+' left.'); });
   }
+  if(a==='gone'){ bnplGoneOpen=!bnplGoneOpen; return paintBnpl(); }
+  if(a==='no'||a==='noall'||a==='back'){
+    const L= a==='noall'?bnplNew.slice():[(a==='back'?bnplGone:bnplNew)[+k.dataset.i]].filter(Boolean); if(!L.length||bnplBusy) return;
+    bnplBusy=true;
+    const typed={}, F=['bnn','bne','bnc'], at=(f,i)=>document.querySelector(`[data-${f}="${i}"]`);
+    return bnplDrop(L.map(g=>g.key),a==='back').then(()=>{
+      bnplNew.forEach((g,i)=>typed[g.key]=F.map(f=>(at(f,i)||{}).value));   // keep what was typed on the other rows
+      bnplNew=bnplFind(); if(!bnplOpen) return bnplBar(); paintBnpl();
+      bnplNew.forEach((g,i)=>(typed[g.key]||[]).forEach((v,n)=>{ if(v!==undefined) at(F[n],i).value=v; }));
+      toast(a==='back'?'Put back on the list.':L.length>1?L.length+' charges removed.':money(L[0].amount)+' removed.');
+    }).catch(e=>{ console.error(e); toast('Not saved. Try again.',true); }).finally(()=>{ bnplBusy=false; });
+  }
   const g=bnplNew[+k.dataset.i]; if(!g) return;
-  if(a==='no'){ markSeen(['bnpl-ignore:'+g.key]); bnplNew=bnplFind(); return paintBnpl(); }
   if(a==='add'){
     const left=num(`[data-bnc="${k.dataset.i}"]`);
     if(left===null) return toast('Type how many payments are left (0 if it is paid off).',true);
@@ -4123,7 +4176,7 @@ function bnplBar(){
   if(!bankOn()||bnplOpen){ el.innerHTML=''; return; }
   bnplNew=bnplFind(); const n=bnplNew.length;
   el.innerHTML= n ? `<div class="note revnote"><div><b>Buy now, pay later \u2014 ${n} charge${n>1?'s':''} not on your list</b><br>
-      <span class="hint">Affirm and Klarna payments from your bank with no plan in Budget.</span></div>
+      <span class="hint">Add each one as a plan, or remove it.</span></div>
       <div class="row-flex"><button class="pay" data-bn="open">Update plans</button></div></div>` : '';
 }
 
@@ -4141,7 +4194,7 @@ const billsOfVendor=v=>S.bills.filter(b=>!b.archived&&b.vendor_id===v.id);
 function renderVendors(){
   $('sumview').hidden=true; $('tiles').hidden=false;
   document.querySelector('.panel').hidden=false; $('foothint').hidden=true;
-  $('gb').hidden=true; $('sb').hidden=true; $('sf').hidden=true; $('addb').hidden=true;
+  $('addb').hidden=true;
 
   const all=S.vendors||[];
   const list=vendQ? all.filter(v=>(v.name+' '+(v.username||'')).toLowerCase().includes(vendQ)) : all;
@@ -4335,7 +4388,7 @@ async function careLoad(){
 function renderCare(){
   $('sumview').hidden=true; $('tiles').hidden=false;
   document.querySelector('.panel').hidden=false; $('foothint').hidden=true;
-  $('gb').hidden=true; $('sb').hidden=true; $('sf').hidden=true;
+  
   const A=acctOf(acct), notes=S.care||[];
   const filled=CARE_SECTIONS.filter(([k])=>notes.some(n=>n.section===k)).length;
   $('tiles').innerHTML=`
@@ -4531,6 +4584,9 @@ agreed; it is not evidence of it.</div>`],
 ['plans','BNPL and instalment plans',`
 <h3>BNPL and instalment plans</h3>
 <p class="lede">One row per provider, the individual loans underneath.</p>
+<p><b>Charges with no plan</b> &mdash; Budget finds Affirm and Klarna charges in your bank and asks.
+Add one as a plan, or press <b>Remove</b>. A removed charge stays gone; <b>Put back</b> under Removed
+brings it back.</p>
 <p>Affirm, Klarna and Cash App each get one row. Open the <b>&ctdot;</b> menu and the plans sit
 inside &mdash; one per purchase, each with its own amount, rhythm and length.</p>
 <h4>The two shapes</h4>
@@ -5305,7 +5361,6 @@ function renderDigest(){
 }
 
 function render(){
-  $('fnext').innerHTML='';
   const vis=TABS().filter(t=>!hidden(t.k));
   if(!vis.some(t=>t.k===acct)) acct=(vis[0]||{k:'sum'}).k;
   $('hsub').textContent=MN[cur.getMonth()]+' '+cur.getFullYear();
@@ -5336,16 +5391,11 @@ function render(){
   const kind = acct==='ann'?'ann':'acct';
   const opts = acct==='next'?NEXT_GROUPS:GROUPS[kind];
   if(!opts.some(o=>o[0]===grp)) grp='none';
-  $('gb').innerHTML=opts.map(([v,t])=>
-    `<option value="${v}" ${v===grp?'selected':''}>${v==='none'?t:'Group by '+t.toLowerCase()}</option>`).join('');
-  $('gb').hidden = acct==='sum'||acct==='vend'||acct==='bank'||acctOf(acct).kind==='care';
   const sopts=acct==='next'?NEXT_SORTS:SORTS[kind];
   if(!sopts.some(o=>o[0]===srt)) srt='due';
-  $('sb').innerHTML=sopts.map(([v,t])=>
-    `<option value="${v}" ${v===srt?'selected':''}>Sort by ${t.toLowerCase()}</option>`).join('');
-  $('sb').hidden = acct==='sum'||acct==='vend'||acct==='bank'||acctOf(acct).kind==='care';
-  if($('sf').value!==sf) $('sf').value=sf;      // keep the control in step with the state
-  if($('q').value!==q && document.activeElement!==$('q')) $('q').value=q;
+  // a status this view does not have would leave the list empty
+  { const st=STATUSES[fView()]; if(st&&!st.some(o=>o[0]===sf)) sf=''; }
+  if(ftab&&!S.tabs.some(a=>a.code===ftab&&!hidden(a.code))) ftab='';
   $('addb').textContent=acct==='ann'?'+ Add annual charge':'+ Add bill';
   $('addb').hidden=acct==='sum';
   const box=$('tabcfgbox'); box.hidden=!cfg;
@@ -5379,9 +5429,7 @@ function render(){
   wireGrips();
   if(!ownerCheck.ran){ ownerCheck.ran=true; ownerCheck(); }
   maybeTour();
-  const fn=(q?1:0)+(sf?1:0)+(grp!=='none'?1:0)+(srt!=='due'?1:0);
-  $('fcount').textContent=fn?'\u00b7 '+fn:'';
-  $('fbtn').classList.toggle('on',!!fn);
+  paintFilter();
   saveView();
 }
 // The table still builds the drawer row; this moves its contents into the
@@ -5736,7 +5784,7 @@ function tourDefs(){
     {sel:'#navtiles [data-tab="next"]', k:'everything', title:'Everything',
      text:'Every tab together, in date order. The best place to start each day.'},
     {sel:'#fbtn', k:'filter', title:'Filter & sort',
-     text:'Choose how far ahead to look (7, 14, or 30 days), search for a bill, group, or sort. The button turns gold when a filter is on.'},
+     text:'Tap the funnel to search, choose how far ahead to look, pick a tab, category or status, group, or sort. The list changes as you pick. The funnel turns gold and counts what is on.'},
     {sel:row, k:'row', title:'One line per bill',
      text:'The name, the day it is due, and the amount. A red line means it is late.'},
     {sel:row+' td.tick', k:'tick', title:'Mark it paid',
@@ -5774,7 +5822,7 @@ function startTour(only){
 }
 function endTour(){
   tourOn=false; maybeTour.pending=false; $('tour').hidden=true;
-  if($('sheetwrap').hidden&&$('fwrap').hidden) document.body.classList.remove('sheeton');
+  if($('sheetwrap').hidden) document.body.classList.remove('sheeton');
   // everything that was on screen counts as shown, finished or skipped
   markSeen(tourSteps.map(st=>st.k));
   try{ localStorage.setItem(TOUR_KEY,new Date().toISOString()); }catch(_){}
@@ -5903,19 +5951,25 @@ $('pm').onchange=$('py').onchange=()=>{cur=new Date(+$('py').value,+$('pm').valu
 $('prev').onclick=()=>{cur=shift(cur,-1);render();};
 $('next').onclick=()=>{cur=shift(cur,1);render();};
 $('now').onclick=()=>{closeMenu();cur=new Date(TODAY.getFullYear(),TODAY.getMonth(),1);render();};
-$('prt').onclick=()=>{ $('fwrap').hidden=true; document.body.classList.remove('sheeton');
-  setTimeout(()=>window.print(),50); };
-const fOpen=()=>{ $('fwrap').hidden=false; document.body.classList.add('sheeton'); };
-const fClose=()=>{ $('fwrap').hidden=true;
-  if($('sheetwrap').hidden) document.body.classList.remove('sheeton'); };
-$('fbtn').onclick=fOpen; $('fx').onclick=fClose; $('fdone').onclick=fClose;
-$('fwrap').addEventListener('click',e=>{ if(e.target.id==='fwrap') fClose(); });
-document.addEventListener('keydown',e=>{ if(e.key==='Escape' && !$('fwrap').hidden) fClose(); });
-$('freset').onclick=()=>{ q=''; sf=''; grp='none'; srt='due'; shut.clear();
-  $('q').value=''; render(); };
+const fClose=()=>{ $('fwrap').hidden=true; $('fbtn').setAttribute('aria-expanded','false'); };
+const fOpen=()=>{ const w=$('fwrap'); w.hidden=false; $('fbtn').setAttribute('aria-expanded','true');
+  fUp=innerWidth<=760&&$('fbtn').getBoundingClientRect().top-w.offsetHeight-8>document.querySelector('header').getBoundingClientRect().bottom;
+  placeFilter(); if(matchMedia('(hover:hover)').matches&&!$('q').hidden) $('q').focus({preventScroll:true}); };
+$('fbtn').onclick=()=>$('fwrap').hidden?fOpen():fClose();
+addEventListener('resize',placeFilter);
+document.addEventListener('pointerdown',e=>{ if(!$('fwrap').hidden&&!e.target.closest('#fwrap,#fbtn')) fClose(); });
+document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&!$('fwrap').hidden){ fClose(); $('fbtn').focus(); } });
+$('prt').onclick=()=>{ fClose(); setTimeout(()=>window.print(),50); };
+// Paid rows sit in a folded section; asking for them opens it
+const paidOpen=()=>{ if(sf==='paid'||doneToo) shut.add('__paid_open'); };
+$('freset').onclick=()=>{ q=''; sf=''; ftab=''; fcat=''; grp='none'; srt='due'; horizon='pay'; doneToo=false; shut.clear(); render(); };
 $('q').oninput=e=>{q=e.target.value.toLowerCase();render();};
-$('sf').onchange=e=>{sf=e.target.value;render();};
-$('gb').onchange=e=>{grp=e.target.value;shut.clear();render();};
+$('nx-h').onchange=e=>{horizon=e.target.value==='pay'?'pay':+e.target.value;render();};
+$('nx-done').onchange=e=>{doneToo=e.target.checked;paidOpen();render();};
+$('sf').onchange=e=>{sf=e.target.value;paidOpen();render();};
+$('ft').onchange=e=>{ftab=e.target.value;render();};
+$('fc').onchange=e=>{fcat=e.target.value;render();};
+$('gb').onchange=e=>{grp=e.target.value;shut.clear();paidOpen();render();};
 $('sb').onchange=e=>{srt=e.target.value;render();};
 $('addb').onclick=()=>{adding=!adding;drawer=null;render();};
 $('tabcfg').onclick=()=>{cfg=!cfg;render();};
